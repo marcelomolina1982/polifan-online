@@ -42,6 +42,9 @@ jobs:
           python -m py_compile solver-service/test_ironnest_integrated_api.py
       - name: Install pinned engine and geometry dependencies
         run: python -m pip install -r solver-service/requirements.txt
+      - name: Verify offline certification of already arranged SVG
+        timeout-minutes: 2
+        run: cd solver-service && python test_certify_existing_plate.py
       - name: Verify 16 complete kits via exact-certified silhouette fallback
         timeout-minutes: 3
         run: cd solver-service && python test_ironnest_silhouette_repack.py
