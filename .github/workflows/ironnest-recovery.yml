@@ -26,3 +26,5 @@ jobs:
         run: node scripts/test-ironnest-compact-ui.mjs
       - name: Probar combinaciones inteligentes de 10 figuras
         run: node scripts/test-ironnest-compact-candidates.mjs
+      - name: Probar cambio de base y crecimiento a once
+        run: node scripts/test-ironnest-compact-rebase.mjs
