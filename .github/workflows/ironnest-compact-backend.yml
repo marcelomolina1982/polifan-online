@@ -28,3 +28,6 @@ jobs:
       - name: Run real IronNest on four synthetic shapes with selective diagonal options
         timeout-minutes: 2
         run: cd solver-service && python test_ironnest_compact_real_solver.py
+      - name: Benchmark 20 irregular synthetic pieces across three strategies
+        timeout-minutes: 3
+        run: cd solver-service && python -u benchmark_ironnest_compact_20.py
