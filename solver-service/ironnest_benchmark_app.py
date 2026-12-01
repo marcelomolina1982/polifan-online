@@ -324,6 +324,80 @@ def _fastpack_rectangles(kits):
             return placements
     return None
 
+def _raster_pack_outlines(kits,*,max_attempts=5,wall_seconds=10.0,seed=20261201):
+    """Bounded 1mm external-silhouette candidate; NEVER a cutting certificate.
+
+    A rearrangement of all pieces may succeed even when filling the gaps of
+    an existing plate fails. Every candidate is subsequently checked against
+    the original, dense SVG geometry by the unchanged industrial certifier.
+    """
+    import cv2
+    import numpy as np
+    import random
+    from shapely.affinity import rotate as rotate_geom
+    started=time.monotonic()
+    parts=[p for kit in kits for p in (kit.get('parts') or [])]
+    if not parts or len(parts)>36 or max_attempts<=0:return None
+    W=int(round(br.PLATE_WIDTH_MM));H=int(round(br.PLATE_HEIGHT_MM))
+    if W>1600 or H>900:return None
+    margin=5
+    kernel=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*margin+1,2*margin+1))
+    variants={};areas=[]
+    for i,p in enumerate(parts):
+        choices=[]
+        for angle in ([0,90] if p.get('allowRotate',True) else [0]):
+            shape=rotate_geom(p['geom'],angle,origin=(0,0))
+            x0,y0,x1,y1=shape.bounds
+            w=int(np.ceil(x1-x0))+1;h=int(np.ceil(y1-y0))+1
+            if w<1 or h<1 or w>W or h>H:continue
+            m=np.zeros((h,w),np.uint8)
+            polygons=list(shape.geoms) if shape.geom_type=='MultiPolygon' else [shape]
+            for polygon in polygons:
+                if polygon.is_empty or not hasattr(polygon,'exterior'):continue
+                coords=np.asarray(polygon.exterior.coords,dtype=np.float64)
+                pts=np.rint(coords-np.array([x0,y0])).astype(np.int32)
+                if len(pts)>=3:cv2.fillPoly(m,[pts],1)
+            if m.any():choices.append((angle,x0,y0,m))
+        if not choices:return None
+        variants[i]=choices;areas.append(int(choices[0][3].sum()))
+    rng=random.Random(seed)
+    for trial in range(max_attempts):
+        if time.monotonic()-started>wall_seconds:break
+        order=list(range(len(parts)));rng.shuffle(order)
+        alpha=(0.0,0.15,0.4,0.7)[trial%4]
+        weight={i:-(areas[i]**(1-alpha)*(max(variants[i][0][3].shape)**2)**alpha)*(0.70+0.6*rng.random()) for i in order}
+        order.sort(key=lambda i:weight[i])
+        occupied=np.zeros((H,W),np.uint8);placed={};rightmost=0
+        for idx in order:
+            if time.monotonic()-started>wall_seconds:break
+            blocked=cv2.dilate(occupied,kernel)
+            blocked[:margin,:]=1;blocked[-margin:,:]=1
+            blocked[:,:margin]=1;blocked[:,-margin:]=1
+            options=[]
+            for angle,x0,y0,mask in variants[idx]:
+                h,w=mask.shape
+                if h>H or w>W:continue
+                corr=cv2.matchTemplate(blocked.astype(np.float32),mask.astype(np.float32),cv2.TM_CCORR)
+                y,x=np.where(corr<0.1)
+                if not len(x):continue
+                if trial%3==0:costs=np.maximum(rightmost,x+w)*500+y
+                elif trial%3==1:costs=x*1000+y
+                else:costs=x*270+y*100
+                j=int(np.argmin(costs))
+                options.append((int(costs[j]),int(x[j]),int(y[j]),angle,x0,y0,mask))
+            if not options:break
+            _,x,y,angle,x0,y0,mask=min(options,key=lambda row:row[0])
+            h,w=mask.shape
+            occupied[y:y+h,x:x+w]|=mask
+            rightmost=max(rightmost,x+w)
+            p=parts[idx]
+            placed[idx]={'instanceId':str(p['instanceId']),'name':str(p['instanceId']),
+                         'xCm':(x-x0)/10.0,'yCm':(y-y0)/10.0,'angle':angle}
+        if len(placed)==len(parts):
+            return [placed[i] for i in range(len(parts))]
+    return None
+
+
 def _compact_retry_settings(has_certified_incumbent):
     """Prefer the proven 4.5mm diagonal search if a full kit is already safe.
 
@@ -361,6 +435,29 @@ def _execute_industrial(payload,job_id):
         else:
             print(f'IRON_FASTPACK_REJECT job={job_id}',flush=True)
             fast_placements=None
+    # Opt-in full-silhouette rearrangement: useful for mixed large and small
+    # polifan figures where a shelf pack fails. Never change the fast default.
+    # A raster candidate is worthless until exact SVG validation accepts it.
+    if mode=='compact' and sum(len(k['parts']) for k in kits)<=36:
+        try:
+            raster_placements=_raster_pack_outlines(kits)
+            if raster_placements:
+                detailed_raster=_industrial_kits(payload,detailed=True)
+                raster_cert,raster_rows=br._validate_layout(detailed_raster,raster_placements)
+                gap=float(raster_cert.get('minimumMeasuredGapMm') or 0)
+                if raster_cert.get('ok') and gap>=br.ABSOLUTE_MIN_GAP_MM and len(raster_rows)==len(raster_placements):
+                    minx=min(g.bounds[0] for _,g in raster_rows)
+                    maxx=max(g.bounds[2] for _,g in raster_rows)
+                    miny=min(g.bounds[1] for _,g in raster_rows)
+                    maxy=max(g.bounds[3] for _,g in raster_rows)
+                    score=(maxx-minx,maxy-miny,0)
+                    if fast_score is None or score<fast_score:
+                        fast_score=score;fast_placements=raster_placements
+                    print(f'IRON_RASTER_CERTIFIED job={job_id} pieces={len(raster_placements)} gap={gap:.3f}',flush=True)
+                else:
+                    print(f'IRON_RASTER_REJECT job={job_id} gap={gap:.3f}',flush=True)
+        except Exception as exc:
+            print(f'IRON_RASTER_UNAVAILABLE job={job_id} error={type(exc).__name__}',flush=True)
     # In compact mode preserve an exact certified quick layout while searching
     # for a narrower candidate, without starting more than two bounded searches.
     if mode=='fast':
