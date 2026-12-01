@@ -26,7 +26,7 @@ IRON_STATUS_GRACE_SECONDS=20
 IRON_QUEUE_TIMEOUT_SECONDS=240
 # Compact mode on the free CPU uses two bounded attempts, not one heavy NFP.
 IRON_COMPACT_SETTINGS={'strategy':'sampling','budget':24,'restarts':1,'separation_effort':'fast'}
-IRON_COMPACT_DIAGONAL_SETTINGS={**IRON_COMPACT_SETTINGS,'selective_diagonal_limit':2}
+IRON_COMPACT_DIAGONAL_SETTINGS={**IRON_COMPACT_SETTINGS,'selective_diagonal_limit':2,'solver_gap_mm':3.5}
 IRON_SELECTIVE_DIAGONALS=[30.0,60.0,120.0,150.0]
 # Search with the real production clearance. Simplification is only a search
 # approximation; the exact original parser geometry below remains the authority
@@ -44,7 +44,7 @@ def _solve_process(items, container, rotation_sets, result_queue, settings, seed
     try:
         result_queue.put(('ok', ironnest.nest(
             items, qty=[1]*len(items), container=container, holes=[],
-            min_sep=IRON_SOLVER_GAP_MM, rotations=rotation_sets, seed=seed,
+            min_sep=max(br.ABSOLUTE_MIN_GAP_MM,min(IRON_SOLVER_GAP_MM,float(settings.get('solver_gap_mm',IRON_SOLVER_GAP_MM)))), rotations=rotation_sets, seed=seed,
             budget=settings['budget'], strategy=settings['strategy'], column_weight=column_weight,
             restarts=settings['restarts'], separation_effort=settings['separation_effort'])))
     except Exception as exc:
@@ -104,7 +104,7 @@ def _run_ironnest(kits,job_id=None,settings=None,seed=1777,timeout_seconds=None,
     inset=IRON_SIMPLIFY_MM+0.1
     container=[(inset,inset),(br.PLATE_WIDTH_MM-inset,inset),(br.PLATE_WIDTH_MM-inset,br.PLATE_HEIGHT_MM-inset),(inset,br.PLATE_HEIGHT_MM-inset)]
     vertex_count=sum(len(x) for x in items)
-    print(f"IRON_START job={job_id} items={len(items)} vertices={vertex_count} strategy={settings['strategy']} rotations={len(IRON_ROTATIONS)} selective_diagonals={len(diagonal_ids)} budget={settings['budget']} restarts={settings['restarts']} effort={settings['separation_effort']} simplify={IRON_SIMPLIFY_MM} solver_gap={IRON_SOLVER_GAP_MM}",flush=True)
+    print(f"IRON_START job={job_id} items={len(items)} vertices={vertex_count} strategy={settings['strategy']} rotations={len(IRON_ROTATIONS)} selective_diagonals={len(diagonal_ids)} budget={settings['budget']} restarts={settings['restarts']} effort={settings['separation_effort']} simplify={IRON_SIMPLIFY_MM} solver_gap={max(br.ABSOLUTE_MIN_GAP_MM,min(IRON_SOLVER_GAP_MM,float(settings.get('solver_gap_mm',IRON_SOLVER_GAP_MM))))}",flush=True)
     started=time.time()
     ctx=multiprocessing.get_context('spawn')
     result_queue=ctx.Queue(maxsize=1)
