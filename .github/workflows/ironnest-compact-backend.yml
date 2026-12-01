@@ -25,3 +25,6 @@ jobs:
       - name: Verify certified 20-piece fallback survives both compact solver timeouts
         timeout-minutes: 4
         run: cd solver-service && python test_ironnest_compact_backup.py
+      - name: Run real IronNest on four synthetic shapes with selective diagonal options
+        timeout-minutes: 2
+        run: cd solver-service && python test_ironnest_compact_real_solver.py
