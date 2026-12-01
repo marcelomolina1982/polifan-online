@@ -122,9 +122,9 @@ function summarizeUnits(units){
   const m=new Map();units.forEach(u=>m.set(u.figure,(m.get(u.figure)||0)+1))
   return [...m.entries()].map(([figure,qty])=>({figure,qty}))
 }
-function buildIndustrialKits(units){
+function buildIndustrialKits(units,maxCandidates=60){
   const kits=[],partMap=new Map(),unitMap=new Map()
-  units.slice(0,60).forEach((unit,kitIndex)=>{
+  units.slice(0,Math.max(60,Math.min(120,Number(maxCandidates)||60))).forEach((unit,kitIndex)=>{
     const kitId=`auto-${kitIndex}-${normalizeFigureKey(unit.figure)}`
     unitMap.set(kitId,unit)
     const parts=unit.components.map((comp,partIndex)=>{
@@ -197,7 +197,7 @@ export default function MotorDefinitivo({db,onSave}){
   async function resumeActiveJob(active){
     if(!active?.jobId)return
     const multiplier=Math.max(1,Number(active.multiplier||1))
-    const designUnits=unitsForMultiplier(pending.units,multiplier),industrial=buildIndustrialKits(designUnits)
+    const designUnits=unitsForMultiplier(pending.units,multiplier),industrial=buildIndustrialKits(designUnits,active.candidateLimit||60)
     const selectedKits=(active.kitIds||[]).map(id=>industrial.kits.find(k=>String(k.kitId)===String(id))).filter(Boolean)
     if(!selectedKits.length){clearActiveJob();setActiveJob(null);return}
     const overallStartedAt=Number(active.overallStartedAt||active.startedAt||Date.now()),jobStartedAt=Number(active.jobStartedAt||active.startedAt||Date.now())
@@ -215,7 +215,7 @@ export default function MotorDefinitivo({db,onSave}){
         timeoutMs:MAX_RECOVERY_AGE_MS,
         onProgress:p=>{setElapsed(Math.round((Date.now()-overallStartedAt)/1000));setProgress(p?.stage||'Recuperando trabajo IronNest…')},
         onJobStarted:j=>{
-          const resumed={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,optimizationMode:active.optimizationMode||'fast',startedAt:overallStartedAt,overallStartedAt,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null}
+          const resumed={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,candidateLimit:active.candidateLimit||60,optimizationMode:active.optimizationMode||'fast',startedAt:overallStartedAt,overallStartedAt,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null}
           saveActiveJob(resumed);setActiveJob(resumed)
         }
       })
@@ -250,7 +250,7 @@ export default function MotorDefinitivo({db,onSave}){
  async function generateAutomatic(multiplier=1){
   setChoosingMode(false)
   if(!pending.units.length)return alert(pending.missing.length?'No hay piezas generables. Revisá los SVG faltantes en Biblioteca SVG.':'No hay piezas pendientes para cortar.')
-  const designUnits=unitsForMultiplier(pending.units,multiplier),industrial=buildIndustrialKits(designUnits)
+  const designUnits=unitsForMultiplier(pending.units,multiplier),candidateLimit=nestingMode==='compact'?120:60,industrial=buildIndustrialKits(designUnits,candidateLimit)
   setBusy(true);setPlans([]);setElapsed(0)
   const started=Date.now()
   setProgress(`Modo PLACA ×${multiplier} · IronNest ${nestingMode==='compact'?'compacto experimental':'rápido'} · buscando 10 figuras completas…`)
@@ -258,7 +258,7 @@ export default function MotorDefinitivo({db,onSave}){
     const data=await solveCompleteKitsWithIronNestLab(industrial.kits,{
       targetComplete:Math.min(10,industrial.kits.length),maxGrowth:16,optimizationMode:nestingMode,
       onProgress:p=>{setElapsed(Math.round((Date.now()-started)/1000));setProgress(p?.stage||'IronNest calculando…')},
-      onJobStarted:j=>{const active={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,optimizationMode:nestingMode,startedAt:started,overallStartedAt:started,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null};saveActiveJob(active);setActiveJob(active)}
+      onJobStarted:j=>{const active={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,candidateLimit,optimizationMode:nestingMode,startedAt:started,overallStartedAt:started,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null};saveActiveJob(active);setActiveJob(active)}
     })
     const validation=data?.layoutValidation||{}
     if(!data?.ok||!validation.ok)throw new Error(data?.error||'IronNest no devolvió una placa geométricamente válida.')
