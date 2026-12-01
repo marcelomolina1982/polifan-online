@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Title} from '../components/UI'
 import {pendingCutByDelivery,normalizeFigureKey} from '../lib/inventory'
 import {today} from '../lib/format'
-import {solveCompleteKitsWithIronNestLab,recoverIronNestJobWithNineFallback,isIronNestTransientError} from '../lib/ironnestLab'
+import {solveCompleteKitsWithIronNestLab,recoverIronNestJobWithNineFallback,isCertifiedCompleteKitResult,isIronNestTransientError} from '../lib/ironnestLab'
 
 const LAB_STORAGE='polifan-motor-lab-last-plan-v5'
 const ACTIVE_JOB_STORAGE='polifan-ironnest-active-job-v3'
@@ -225,24 +225,25 @@ export default function MotorDefinitivo({db,onSave}){
         timeoutMs:MAX_RECOVERY_AGE_MS,
         onProgress:p=>{setElapsed(Math.round((Date.now()-overallStartedAt)/1000));setProgress(p?.stage||'Recuperando trabajo IronNest…')},
         onJobStarted:j=>{
-          const resumed={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,candidateLimit:active.candidateLimit||60,optimizationMode:active.optimizationMode||'fast',startedAt:overallStartedAt,overallStartedAt,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null}
+          const resumed={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,candidateLimit:active.candidateLimit||60,optimizationMode:active.optimizationMode||'fast',startedAt:overallStartedAt,overallStartedAt,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||active.fallbackResult||null}
           saveActiveJob(resumed);setActiveJob(resumed)
         }
       })
       const validation=data?.layoutValidation||{},minGap=Number(validation.minimumMeasuredGapMm),conflicts=Number(validation.conflicts??validation.collisionCount??0),border=Number((validation.strictOutsidePlate||[]).length+(validation.outsidePlate||[]).length)
       if(!data?.ok||!validation.ok||!Number.isFinite(minGap)||minGap<REQUIRED_GAP_MM||conflicts!==0||border!==0)throw new Error(data?.error||'El trabajo recuperado no superó la certificación geométrica.')
-      const completedKits=data.recoveredNine?data.selectedKits:selectedKits
+      const completedKits=Array.isArray(data.selectedKits)&&data.selectedKits.length?data.selectedKits:selectedKits
       const selectedUnits=completedKits.map(k=>industrial.unitMap.get(String(k.kitId))).filter(Boolean),composed=composeIndustrialSvg(data.placements||[],industrial.partMap),produced=Math.min(pending.units.length,selectedUnits.length*multiplier)
       const plan={id:crypto.randomUUID(),jobId:String(data.jobId||active.jobId),createdAt:new Date().toISOString(),number:1,units:selectedUnits,summary:summarizeUnits(selectedUnits),date:selectedUnits.map(u=>u.date).filter(Boolean).sort()[0]||today(),registered:false,deferred:Math.max(0,pending.units.length-produced),status:'CERTIFICADO',minGap:minGap.toFixed(4),conflicts:0,border:0,seconds:Number(data.elapsedSeconds||0).toFixed(2),svgText:composed,error:'',density:Number(data.geometricOccupancyPct??0),stripWidthMm:Number(data.usedWidthMm||0),industrialSeconds:Number(data.elapsedSeconds||0),rotationStep:'IronNest',diagonalPieces:diagonalRotationCount(data.placements),optimizationMode:active.optimizationMode||'fast',reachedMinimum:selectedUnits.length>=10,candidatePool:industrial.kits.length,rejectedCount:Math.max(0,industrial.kits.length-selectedUnits.length),source:data.recoveredNine?'IronNest producción · recuperación alternativa de 9 completas':'IronNest producción · trabajo recuperado',warning:selectedUnits.length<10?'Placa de 9 figuras completas certificadas; revisá antes de registrar el corte.':'',partialExtra:null,targetDensityReached:null,fixedHoleFill:false,multiplier,produced}
       setPlans([plan]);savePlans([plan]);clearActiveJob();setActiveJob(null);const finishedSession={...(loadGenerationSession()||{}),sessionId:active.sessionId||active.jobId,jobId:String(data.jobId||active.jobId),multiplier:Number(active.multiplier||1),status:'finished',finishedAt:Date.now()};saveGenerationSession(finishedSession);setGenerationSession(finishedSession);setProgress(`IronNest recuperado · ${selectedUnits.length} figuras completas · gap ${minGap.toFixed(4)} mm`)
     }catch(error){
       const age=Math.max(0,Date.now()-jobStartedAt)
-      const fallback=active.fallbackResult
+      const current=loadActiveJob()||active
+      const fallback=current.fallbackResult||active.fallbackResult
       const fv=fallback?.layoutValidation||{}
       const fallbackGap=Number(fv.minimumMeasuredGapMm),fallbackConflicts=Number(fv.conflicts??fv.collisionCount??0),fallbackBorder=Number((fv.strictOutsidePlate||[]).length+(fv.outsidePlate||[]).length)
       const fallbackIds=(fallback?.selectedKits||[]).map(k=>String(k.kitId))
       const fallbackKits=fallbackIds.map(id=>industrial.kits.find(k=>String(k.kitId)===id)).filter(Boolean)
-      if(!isIronNestTransientError(error)&&fallback?.ok&&fv.ok&&fallbackKits.length>=Math.min(9,industrial.kits.length)&&Number.isFinite(fallbackGap)&&fallbackGap>=REQUIRED_GAP_MM&&fallbackConflicts===0&&fallbackBorder===0){
+      if(!isIronNestTransientError(error)&&fallback?.jobId&&fallbackKits.length>=Math.min(9,industrial.kits.length)&&isCertifiedCompleteKitResult(fallback,fallbackKits)){
         const fallbackUnits=fallbackKits.map(k=>industrial.unitMap.get(String(k.kitId))).filter(Boolean)
         const composed=composeIndustrialSvg(fallback.placements||[],industrial.partMap),produced=Math.min(pending.units.length,fallbackUnits.length*multiplier)
         const plan={id:crypto.randomUUID(),jobId:String(fallback.jobId||active.jobId),createdAt:new Date().toISOString(),number:1,units:fallbackUnits,summary:summarizeUnits(fallbackUnits),date:fallbackUnits.map(u=>u.date).filter(Boolean).sort()[0]||today(),registered:false,deferred:Math.max(0,pending.units.length-produced),status:'CERTIFICADO',minGap:fallbackGap.toFixed(4),conflicts:0,border:0,seconds:Number(fallback.elapsedSeconds||0).toFixed(2),svgText:composed,error:'',density:Number(fallback.geometricOccupancyPct??0),stripWidthMm:Number(fallback.usedWidthMm||0),industrialSeconds:Number(fallback.elapsedSeconds||0),rotationStep:'IronNest',diagonalPieces:diagonalRotationCount(fallback.placements),optimizationMode:active.optimizationMode||'fast',reachedMinimum:true,candidatePool:industrial.kits.length,rejectedCount:Math.max(0,industrial.kits.length-fallbackUnits.length),source:'IronNest producción · último resultado certificado conservado',warning:fallbackUnits.length<10?'Placa de 9 figuras completas certificadas; revisá antes de registrar el corte.':'',partialExtra:null,targetDensityReached:null,fixedHoleFill:false,multiplier,produced}
