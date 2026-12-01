@@ -324,6 +324,17 @@ def _fastpack_rectangles(kits):
             return placements
     return None
 
+def _compact_retry_settings(has_certified_incumbent):
+    """Prefer the proven 4.5mm diagonal search if a full kit is already safe.
+
+    Loosen *search* clearance to 3.5mm only as a rescue if every previous
+    candidate failed. Exact SVG validation still enforces the 3mm minimum.
+    """
+    if has_certified_incumbent:
+        return {**IRON_COMPACT_DIAGONAL_SETTINGS,'solver_gap_mm':IRON_SOLVER_GAP_MM}
+    return IRON_COMPACT_DIAGONAL_SETTINGS
+
+
 def _execute_industrial(payload,job_id):
     kits=_industrial_kits(payload)
     mode=str(payload.get('optimizationMode') or 'fast')
@@ -370,6 +381,8 @@ def _execute_industrial(payload,job_id):
             break
         seed,column_weight,attempt_settings=attempts.pop(0)
         attempt_no+=1
+        if mode=='compact' and attempt_no==2:
+            attempt_settings=_compact_retry_settings(best is not None)
         try:
             p,u,e,n,v=_run_ironnest(kits,f'{job_id}-a{attempt_no}',attempt_settings,seed=seed,column_weight=column_weight,timeout_seconds=min(remaining,65 if mode=='fast' else 60))
             if u or len(p)!=n:

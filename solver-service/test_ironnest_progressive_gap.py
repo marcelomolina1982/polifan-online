@@ -30,5 +30,7 @@ finally:
 
 assert calls==[motor.IRON_SOLVER_GAP_MM,3.5,motor.br.ABSOLUTE_MIN_GAP_MM],calls
 assert motor.br.ABSOLUTE_MIN_GAP_MM==3.0
+assert motor._compact_retry_settings(False)['solver_gap_mm']==3.5
+assert motor._compact_retry_settings(True)['solver_gap_mm']==motor.IRON_SOLVER_GAP_MM
 assert all(gap>=motor.br.ABSOLUTE_MIN_GAP_MM for gap in calls)
 print('OK: normal clearance 4.5mm, compact diagonal second-pass 3.5mm, hard lower bound 3mm')
