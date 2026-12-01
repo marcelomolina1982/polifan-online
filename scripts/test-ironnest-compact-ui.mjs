@@ -8,6 +8,9 @@ const lib=fs.readFileSync(new URL('../src/lib/ironnestLab.js',import.meta.url),'
 assert.match(motor,/useState\('fast'\)/)
 assert.match(motor,/optimizationMode:nestingMode/)
 assert.match(motor,/value=\{nestingMode\}/)
+assert.match(motor,/candidateLimit=nestingMode==='compact'\?120:60/)
+assert.match(motor,/buildIndustrialKits\(designUnits,active\.candidateLimit\|\|60\)/)
+assert.match(motor,/candidateLimit:active\.candidateLimit\|\|60/)
 assert.match(motor,/<option value="compact">/)
 assert.match(motor,/setNestingMode\(e\.target\.value==='compact'\?'compact':'fast'\)/)
 
