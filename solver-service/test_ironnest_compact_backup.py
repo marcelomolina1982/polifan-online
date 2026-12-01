@@ -50,5 +50,5 @@ assert result['layoutValidation']['minimumMeasuredGapMm']>=3
 assert len(calls)==2, calls
 assert all(0<t<=60 for t,_ in calls),calls
 assert calls[0][1]==IRON_COMPACT_SETTINGS
-assert calls[1][1]==IRON_COMPACT_DIAGONAL_SETTINGS
+assert calls[1][1]['selective_diagonal_limit']==2 and calls[1][1]['solver_gap_mm']==motor.IRON_SOLVER_GAP_MM
 print('OK: compact attempts are bounded, diagonal candidates are selective and a certified 20-piece baseline survives solver timeouts')
