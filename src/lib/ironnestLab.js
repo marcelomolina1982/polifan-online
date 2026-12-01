@@ -298,45 +298,83 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   }
   if(!best)throw lastBaseError||new Error('IronNest no encontró una combinación válida de figuras completas.')
 
-  // Crecer sin perder la base certificada. Un extra que no entra no significa
-  // que ningún otro extra entre: probamos varios pendientes y aceptamos el primero
-  // compatible. Así evitamos cortar el crecimiento por una sola figura grande.
-  let selectedIds=new Set(best.selectedKits.map(k=>String(k.kitId)))
+  // Grow certified kits before trying to rearrange them: complete figure count
+  // is the main objective, not gap or pretty-looking negative space.
   const growthLimit=Math.min(Number(maxGrowth)||16,ordered.length)
-  while(best.selectedKits.length<growthLimit&&Date.now()-startedOverall<MAX_TOTAL_SOLVE_MS){
-    const extras=ordered.filter(k=>!selectedIds.has(String(k.kitId)))
-    if(!extras.length)break
-    const compactExtras=[...extras].sort((a,b)=>kitAreaScore(a)-kitAreaScore(b)||kitPriority(a)-kitPriority(b))
-    const candidates=[],seen=new Set()
-    // El solver es heurístico: una combinación que entró en una ejecución puede
-    // fallar en otra si llegamos a ella por una base distinta. Antes de abandonar
-    // el crecimiento, ampliamos de forma determinística la cartera de extras:
-    // prioridad primero y luego compactos. Esto hace mucho menos probable caer de
-    // 12 a 11 cuando existe una combinación certificable de 12.
-    for(const extra of (optimizationMode==='compact'?[...extras.slice(0,2),...compactExtras.slice(0,12),...extras.slice(0,6)]:[...extras.slice(0,4),...compactExtras.slice(0,8)])){
-      const id=String(extra.kitId); if(seen.has(id))continue
-      seen.add(id); candidates.push(extra)
-    }
-    let grown=null
-    for(const extra of candidates){
-      if(Date.now()-startedOverall>=MAX_TOTAL_SOLVE_MS)break
-      try{
-        // El backend puede necesitar más de 60 s aun cuando termina correctamente.
-        // Dejamos margen sobre su límite interno y, si este extra falla o agota
-        // tiempo, conservamos la base certificada y probamos el siguiente.
-        const remaining=MAX_TOTAL_SOLVE_MS-(Date.now()-startedOverall)
+  const growCertified=async(initial,reserveForAnotherBaseMs=0)=>{
+    let current=initial
+    let selectedIds=new Set(current.selectedKits.map(k=>String(k.kitId)))
+    while(current.selectedKits.length<growthLimit&&Date.now()-startedOverall<MAX_TOTAL_SOLVE_MS){
+      const reserve=current.selectedKits.length===10?reserveForAnotherBaseMs:0
+      const timeLeft=MAX_TOTAL_SOLVE_MS-(Date.now()-startedOverall)-reserve
+      if(timeLeft<15000)break
+      const extras=ordered.filter(k=>!selectedIds.has(String(k.kitId)))
+      if(!extras.length)break
+      const compactExtras=[...extras].sort((a,b)=>kitAreaScore(a)-kitAreaScore(b)||kitPriority(a)-kitPriority(b))
+      const candidates=[],seen=new Set()
+      for(const extra of (optimizationMode==='compact'?[...extras.slice(0,2),...compactExtras.slice(0,12),...extras.slice(0,6)]:[...extras.slice(0,4),...compactExtras.slice(0,8)])){
+        const id=String(extra.kitId);if(seen.has(id))continue
+        seen.add(id);candidates.push(extra)
+      }
+      let grown=null
+      for(const extra of candidates){
+        const remaining=MAX_TOTAL_SOLVE_MS-(Date.now()-startedOverall)-reserve
         if(remaining<15000)break
-        grown=await solveBatch([...best.selectedKits,extra],`probando crecimiento a ${best.selectedKits.length+1}`,Math.min(180000,remaining))
-        break
+        try{
+          grown=await solveBatch([...current.selectedKits,extra],`probando crecimiento a ${current.selectedKits.length+1}`,Math.min(180000,remaining))
+          break
+        }catch(error){
+          // The backend may still be running on transport failures. Resume by
+          // job ID; never start an extra job just because the network timed out.
+          if(isIronNestTransientError(error)||error?.name==='AbortError')throw error
+        }
+      }
+      if(!grown)break
+      current=grown
+      selectedIds=new Set(current.selectedKits.map(k=>String(k.kitId)))
+      // Preserve a larger certified set immediately. A later network error
+      // must not erase a verified improvement from the active-job fallback.
+      if(current.selectedKits.length>best.selectedKits.length)best=current
+    }
+    return current
+  }
+  const initialBest=best
+  best=await growCertified(best,optimizationMode==='compact'&&baseTarget===10?160000:0)
+
+  // Only if growth from ten stalls, try up to TWO different ten-kit bases.
+  // Each trial is certified in full, then allowed to grow to eleven or more.
+  // The already certified incumbent survives any ordinary layout failure.
+  // We cannot guarantee that the second base is more compact; only accept it
+  // when it has MORE complete kits, or equal kits and preserves urgent orders
+  // while using less width. This experiment runs only in opt-in compact mode.
+  const firstUrgent=new Set(ordered.slice(0,Math.min(4,baseTarget)).map(k=>String(k.kitId)))
+  const urgentCoverage=result=>result.selectedKits.filter(k=>firstUrgent.has(String(k.kitId))).length
+  const betterCertified=(candidate,incumbent)=>{
+    if(candidate.selectedKits.length!==incumbent.selectedKits.length)
+      return candidate.selectedKits.length>incumbent.selectedKits.length
+    if(urgentCoverage(candidate)!==urgentCoverage(incumbent))
+      return urgentCoverage(candidate)>urgentCoverage(incumbent)
+    const a=Number(candidate.usedWidthMm),b=Number(incumbent.usedWidthMm)
+    return Number.isFinite(a)&&Number.isFinite(b)&&a>0&&b>0&&a+2.5<b
+  }
+  if(optimizationMode==='compact'&&baseTarget===10&&growthLimit>10&&
+     best.selectedKits.length===10&&Date.now()-startedOverall<MAX_TOTAL_SOLVE_MS-80000){
+    const originalKey=[...initialBest.selectedKits].map(k=>String(k.kitId)).sort().join('|')
+    let attempts=0
+    for(const variant of baseVariants){
+      if(attempts>=2||best.selectedKits.length>10)break
+      if(variant.key===originalKey)continue
+      const remaining=MAX_TOTAL_SOLVE_MS-(Date.now()-startedOverall)
+      if(remaining<80000)break
+      attempts++
+      try{
+        const candidate=await solveBatch(variant.kits,`alternativa de base compacta ${attempts}`,Math.min(135000,remaining-15000))
+        const grown=await growCertified(candidate,0)
+        if(betterCertified(grown,best))best=grown
       }catch(error){
-        // Si se perdió la comunicación, NO arrancar otro job: ese cálculo puede
-        // seguir vivo en el backend. El frontend lo reanudará por su mismo id.
         if(isIronNestTransientError(error)||error?.name==='AbortError')throw error
       }
     }
-    if(!grown)break
-    best=grown
-    selectedIds=new Set(best.selectedKits.map(k=>String(k.kitId)))
   }
   return {...best,requestedComplete:baseTarget,fallbackUsed:best.selectedKits.length<baseTarget}
 }
