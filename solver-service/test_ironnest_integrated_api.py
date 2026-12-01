@@ -51,7 +51,7 @@ def main():
         assert result.get("ok") and result["optimizationMode"] == "fast", result
         placements = result["placements"]
         assert len(placements) == len(expected) == 20, result
-        assert Counter(p["instanceId"] for p in placements) == Counter(expected), result
+        assert Counter(p["instanceId"] for p in placements) == Counter(expected.keys()), result
         assert all(expected[p["instanceId"]] == p["kitId"] for p in placements)
         cert = result["layoutValidation"]
         assert cert["ok"] is True and cert["checkedPieces"] == 20, cert
