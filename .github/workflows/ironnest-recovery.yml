@@ -30,3 +30,5 @@ jobs:
         run: node scripts/test-ironnest-compact-rebase.mjs
       - name: Verificar conservacion de la mejor placa tras recuperar calculos
         run: node scripts/test-ironnest-keep-best-on-resume.mjs
+      - name: Compilar aplicacion completa sin publicar
+        run: npm run build
