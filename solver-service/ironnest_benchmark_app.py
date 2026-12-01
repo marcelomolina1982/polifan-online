@@ -49,6 +49,31 @@ def _solve_process(items, container, rotation_sets, result_queue, settings, seed
     except Exception as exc:
         result_queue.put(('error', repr(exc)))
 
+def _select_ironnest_diagonal_indices(kits, limit=2):
+    """Choose a few likely high-value rotated outlines without changing normal mode.
+
+    An irregular near-square may waste more envelope space than an elongated
+    rectangle. Rank by unused bounding-box area plus mild aspect-ratio benefit.
+    Original vector geometry is still the only source for final certification.
+    """
+    ranked=[]
+    index=0
+    for kit in kits:
+        for part in (kit.get('parts') or []):
+            if part.get('allowRotate',True):
+                geom=part['geom']
+                x0,y0,x1,y1=geom.bounds
+                w=max(.001,x1-x0); h=max(.001,y1-y0)
+                bbox=w*h
+                unused=max(0.0,min(1.0,1.0-float(geom.area)/bbox))
+                aspect=max(w,h)/min(w,h)
+                opportunity=unused+0.20*min(2.0,max(0.0,aspect-1.0))
+                if opportunity>=0.09:
+                    ranked.append((-opportunity,index))
+            index+=1
+    return [index for _,index in sorted(ranked)[:max(0,min(2,int(limit)))]]
+
+
 def _run_ironnest(kits,job_id=None,settings=None,seed=1777,timeout_seconds=None,column_weight=3):
     settings=settings or {'strategy':IRON_STRATEGY,'budget':IRON_BUDGET,
                           'restarts':IRON_RESTARTS,'separation_effort':IRON_SEPARATION_EFFORT}
@@ -59,25 +84,13 @@ def _run_ironnest(kits,job_id=None,settings=None,seed=1777,timeout_seconds=None,
             ids.append(str(p.get('instanceId')))
             i=len(items)-1
             rotation_sets.append([0.0] if p.get('allowRotate') is False else (IRON_EXTRA_ROTATIONS if i in IRON_EXTRA_ROTATION_ITEMS else IRON_ROTATIONS))
-    # Rotating every dense outline diagonally causes large NFP costs. Only
-    # select two elongated parts during the *second* compact attempt.
-    diagonal_ids=[]
-    limit=max(0,min(2,int(settings.get('selective_diagonal_limit',0))))
-    if limit:
-        ranked=[]
-        n=0
-        for kit in kits:
-            for part in (kit.get('parts') or []):
-                if part.get('allowRotate',True):
-                    x0,y0,x1,y1=part['geom'].bounds
-                    w=max(.001,x1-x0); h=max(.001,y1-y0)
-                    aspect=max(w,h)/min(w,h)
-                    if aspect>=1.6:
-                        ranked.append((-aspect,n))
-                n+=1
-        for _,index in sorted(ranked)[:limit]:
-            rotation_sets[index]=IRON_ROTATIONS+IRON_SELECTIVE_DIAGONALS
-            diagonal_ids.append(index)
+    # Limit diagonal NFP calculations to two candidates with the highest
+    # potential savings from irregular or elongated outlines. In particular,
+    # near-square but concave polifan shapes must not be ignored.
+    diagonal_ids=_select_ironnest_diagonal_indices(
+        kits,settings.get('selective_diagonal_limit',0))
+    for index in diagonal_ids:
+        rotation_sets[index]=IRON_ROTATIONS+IRON_SELECTIVE_DIAGONALS
     inset=IRON_SIMPLIFY_MM+0.1
     container=[(inset,inset),(br.PLATE_WIDTH_MM-inset,inset),(br.PLATE_WIDTH_MM-inset,br.PLATE_HEIGHT_MM-inset),(inset,br.PLATE_HEIGHT_MM-inset)]
     vertex_count=sum(len(x) for x in items)
