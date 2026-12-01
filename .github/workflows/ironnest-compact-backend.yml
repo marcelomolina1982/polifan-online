@@ -24,6 +24,9 @@ jobs:
         run: python -m pip install -r solver-service/requirements.txt
       - name: Verify progressive gap respects 3mm minimum
         run: cd solver-service && python test_ironnest_progressive_gap.py
+      - name: Test silhouette repack of sixteen complete synthetic kits
+        timeout-minutes: 3
+        run: cd solver-service && python test_ironnest_silhouette_repack.py
       - name: Verify certified 20-piece fallback survives both compact solver timeouts
         timeout-minutes: 4
         run: cd solver-service && python test_ironnest_compact_backup.py
