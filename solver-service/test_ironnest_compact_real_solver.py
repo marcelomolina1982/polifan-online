@@ -1,8 +1,23 @@
 """Exercise the actual IronNest geometry library with only synthetic shapes."""
-from shapely.geometry import box
-from ironnest_benchmark_app import _run_ironnest, IRON_COMPACT_DIAGONAL_SETTINGS, br
+from shapely.geometry import box, Polygon
+from ironnest_benchmark_app import _run_ironnest, _select_ironnest_diagonal_indices, IRON_COMPACT_DIAGONAL_SETTINGS, br
 
 def main():
+    # Near-square concave parts (like many polifan contours) deserve a diagonal
+    # candidate even though width/height is much less than the old 1.6 cutoff.
+    concave=Polygon([(0,0),(100,0),(100,100),(90,100),(90,20),
+                     (10,20),(10,100),(0,100)])
+    assert concave.is_valid and concave.area<.5*100*100
+    choices=_select_ironnest_diagonal_indices([
+        {'parts':[{'geom':concave,'allowRotate':True},
+                  {'geom':box(0,0,100,100),'allowRotate':True},
+                  {'geom':box(0,0,160,48),'allowRotate':True}]}
+    ],limit=2)
+    assert choices==[0,2],choices
+    assert _select_ironnest_diagonal_indices([
+        {'parts':[{'geom':concave,'allowRotate':False},
+                  {'geom':box(0,0,100,100),'allowRotate':True}]}
+    ],limit=2)==[]
     kits=[]
     for i in range(2):
         kits.append({'kitId':f'synthetic-{i}','parts':[
