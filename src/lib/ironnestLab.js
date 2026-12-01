@@ -158,7 +158,10 @@ function kitAreaScore(kit){
 
 function kitPriority(k){return Number(k?.priority??999999)}
 
-function uniqueKitVariants(kits,target){
+// The normal strategy is deliberately unchanged. In compact mode, also try
+// replacing geometrically awkward urgent kits, while preserving complete kits.
+// These are candidate subsets, not certified layouts; the server still validates.
+export function uniqueKitVariants(kits,target,{explore=false}={}){
   const ordered=[...(kits||[])].sort((a,b)=>kitPriority(a)-kitPriority(b))
   const variants=[],seen=new Set()
   const push=(label,list)=>{
@@ -170,12 +173,36 @@ function uniqueKitVariants(kits,target){
   }
   push('prioridad',ordered)
   const urgent=ordered.slice(0,Math.max(target,Math.ceil(target*2.2)))
-  push('urgentes compactos',[...urgent].sort((a,b)=>kitAreaScore(a)-kitAreaScore(b)||kitPriority(a)-kitPriority(b)))
-  push('compactos globales',[...ordered].sort((a,b)=>kitAreaScore(a)-kitAreaScore(b)||kitPriority(a)-kitPriority(b)))
+  const byArea=(a,b)=>kitAreaScore(a)-kitAreaScore(b)||kitPriority(a)-kitPriority(b)
+  push('urgentes compactos',[...urgent].sort(byArea))
   const keep=Math.min(Math.max(2,Math.floor(target/3)),target)
   const first=ordered.slice(0,keep),firstIds=new Set(first.map(k=>String(k.kitId)))
-  const compactRest=ordered.filter(k=>!firstIds.has(String(k.kitId))).sort((a,b)=>kitAreaScore(a)-kitAreaScore(b)||kitPriority(a)-kitPriority(b))
+  const compactRest=ordered.filter(k=>!firstIds.has(String(k.kitId))).sort(byArea)
+  if(explore&&ordered.length>target){
+    // Try alternative ten-figure groups earlier, before all the available
+    // compute budget is spent on one expensive, impossible large figure.
+    const original=ordered.slice(0,target)
+    const largeFirst=[...original].sort((a,b)=>kitAreaScore(b)-kitAreaScore(a)||kitPriority(b)-kitPriority(a))
+    const alternatives=ordered.slice(target).sort(byArea).slice(0,6)
+    for(let i=0;i<Math.min(3,largeFirst.length,alternatives.length);i++){
+      const dropId=String(largeFirst[i].kitId)
+      push(`reemplazar grande ${i+1}`,[...original.filter(k=>String(k.kitId)!==dropId),alternatives[i]])
+    }
+    push('mitad urgentes + compactos',[...original.slice(0,Math.ceil(target/2)),...compactRest])
+  }
+  push('compactos globales',[...ordered].sort(byArea))
   push('prioridad + compactos',[...first,...compactRest])
+  if(explore){
+    const thinness=k=>{
+      const parts=k.parts||[]
+      return parts.length?Math.max(...parts.map(p=>{
+        const w=Number(p.sourceWidthCm||p.widthCm||1),h=Number(p.sourceHeightCm||p.heightCm||1)
+        return Math.max(w,h)/Math.max(0.01,Math.min(w,h))
+      })):1
+    }
+    push('figuras estrechas',[...urgent].sort((a,b)=>thinness(b)-thinness(a)||byArea(a,b)))
+    push('alternancia compacta',[...ordered.slice(0,2),...ordered.slice(2).sort(byArea)])
+  }
   return variants
 }
 
@@ -221,7 +248,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   // La prioridad define qué figuras deben intentarse primero, pero no obliga a
   // que las primeras 10 sean geométricamente compatibles. Probamos unas pocas
   // variantes determinísticas de 10 y conservamos la primera certificada.
-  const baseVariants=uniqueKitVariants(ordered,baseTarget)
+  const baseVariants=uniqueKitVariants(ordered,baseTarget,{explore:optimizationMode==='compact'})
   let lastBaseError=null
   let placementFailureSeen=false
   const incompletePlacement=isIronNestIncompleteKitError
@@ -242,6 +269,12 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   // pero sólo si queda tiempo suficiente y la certificación valida TODO.
   if(!best&&baseTarget===10&&placementFailureSeen){
     const fallbackVariants=uniqueKitVariants(ordered,9)
+    if(optimizationMode==='compact'){
+      const seenNine=new Set(fallbackVariants.map(v=>v.key))
+      for(const variant of uniqueKitVariants(ordered,9,{explore:true})){
+        if(!seenNine.has(variant.key)){fallbackVariants.push(variant);seenNine.add(variant.key)}
+      }
+    }
     for(const variant of fallbackVariants){
       const fallbackRemaining=MAX_TOTAL_SOLVE_MS-(Date.now()-startedOverall)
       if(fallbackRemaining<MIN_ATTEMPT_MS)break
@@ -271,7 +304,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
     // el crecimiento, ampliamos de forma determinística la cartera de extras:
     // prioridad primero y luego compactos. Esto hace mucho menos probable caer de
     // 12 a 11 cuando existe una combinación certificable de 12.
-    for(const extra of [...extras.slice(0,4),...compactExtras.slice(0,8)]){
+    for(const extra of (optimizationMode==='compact'?[...extras.slice(0,2),...compactExtras.slice(0,12),...extras.slice(0,6)]:[...extras.slice(0,4),...compactExtras.slice(0,8)])){
       const id=String(extra.kitId); if(seen.has(id))continue
       seen.add(id); candidates.push(extra)
     }
