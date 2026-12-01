@@ -12,9 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Obtener codigo
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9f683
+        uses: actions/checkout@v4
       - name: Preparar Node 24
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: 'npm'
