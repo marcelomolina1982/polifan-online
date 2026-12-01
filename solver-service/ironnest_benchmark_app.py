@@ -23,7 +23,10 @@ IRON_SIMPLIFY_MM=0.6
 IRON_SOLVE_TIMEOUT_SECONDS=150
 IRON_STATUS_GRACE_SECONDS=20
 IRON_QUEUE_TIMEOUT_SECONDS=240
-IRON_COMPACT_SETTINGS={'strategy':'sampling','budget':72,'restarts':2,'separation_effort':'fast'}
+# Compact mode on the free CPU uses two bounded attempts, not one heavy NFP.
+IRON_COMPACT_SETTINGS={'strategy':'sampling','budget':24,'restarts':1,'separation_effort':'fast'}
+IRON_COMPACT_DIAGONAL_SETTINGS={**IRON_COMPACT_SETTINGS,'selective_diagonal_limit':2}
+IRON_SELECTIVE_DIAGONALS=[30.0,60.0,120.0,150.0]
 # Search with the real production clearance. Simplification is only a search
 # approximation; the exact original parser geometry below remains the authority
 # and rejects every layout whose measured gap is below the 3 mm hard minimum.
@@ -56,10 +59,29 @@ def _run_ironnest(kits,job_id=None,settings=None,seed=1777,timeout_seconds=None,
             ids.append(str(p.get('instanceId')))
             i=len(items)-1
             rotation_sets.append([0.0] if p.get('allowRotate') is False else (IRON_EXTRA_ROTATIONS if i in IRON_EXTRA_ROTATION_ITEMS else IRON_ROTATIONS))
+    # Rotating every dense outline diagonally causes large NFP costs. Only
+    # select two elongated parts during the *second* compact attempt.
+    diagonal_ids=[]
+    limit=max(0,min(2,int(settings.get('selective_diagonal_limit',0))))
+    if limit:
+        ranked=[]
+        n=0
+        for kit in kits:
+            for part in (kit.get('parts') or []):
+                if part.get('allowRotate',True):
+                    x0,y0,x1,y1=part['geom'].bounds
+                    w=max(.001,x1-x0); h=max(.001,y1-y0)
+                    aspect=max(w,h)/min(w,h)
+                    if aspect>=1.6:
+                        ranked.append((-aspect,n))
+                n+=1
+        for _,index in sorted(ranked)[:limit]:
+            rotation_sets[index]=IRON_ROTATIONS+IRON_SELECTIVE_DIAGONALS
+            diagonal_ids.append(index)
     inset=IRON_SIMPLIFY_MM+0.1
     container=[(inset,inset),(br.PLATE_WIDTH_MM-inset,inset),(br.PLATE_WIDTH_MM-inset,br.PLATE_HEIGHT_MM-inset),(inset,br.PLATE_HEIGHT_MM-inset)]
     vertex_count=sum(len(x) for x in items)
-    print(f"IRON_START job={job_id} items={len(items)} vertices={vertex_count} strategy={settings['strategy']} rotations={len(IRON_ROTATIONS)} extra_items={IRON_EXTRA_ROTATION_ITEMS} extra_rotations={len(IRON_EXTRA_ROTATIONS)} budget={settings['budget']} restarts={settings['restarts']} effort={settings['separation_effort']} simplify={IRON_SIMPLIFY_MM} solver_gap={IRON_SOLVER_GAP_MM}",flush=True)
+    print(f"IRON_START job={job_id} items={len(items)} vertices={vertex_count} strategy={settings['strategy']} rotations={len(IRON_ROTATIONS)} selective_diagonals={len(diagonal_ids)} budget={settings['budget']} restarts={settings['restarts']} effort={settings['separation_effort']} simplify={IRON_SIMPLIFY_MM} solver_gap={IRON_SOLVER_GAP_MM}",flush=True)
     started=time.time()
     ctx=multiprocessing.get_context('spawn')
     result_queue=ctx.Queue(maxsize=1)
@@ -290,22 +312,28 @@ def _execute_industrial(payload,job_id):
     # con semillas y sesgos distintos para obligar a IronNest a reacomodar TODO
     # el lote, no sólo intentar insertar las dos piezas faltantes al final.
     # First try conservative shelf packing; certify the original detailed SVG.
-    fast_placements=_fastpack_rectangles(kits) if mode=='fast' else None
+    fast_placements=_fastpack_rectangles(kits)
+    fast_score=None
     if fast_placements:
         detailed_fast=_industrial_kits(payload,detailed=True)
-        fast_validation,_=br._validate_layout(detailed_fast,fast_placements)
+        fast_validation,fast_rows=br._validate_layout(detailed_fast,fast_placements)
         if fast_validation.get('ok'):
+            min_x=min(g.bounds[0] for _,g in fast_rows)
+            max_x=max(g.bounds[2] for _,g in fast_rows)
+            min_y=min(g.bounds[1] for _,g in fast_rows)
+            max_y=max(g.bounds[3] for _,g in fast_rows)
+            fast_score=(max_x-min_x,max_y-min_y,0)
             print(f'IRON_FASTPACK_CERTIFIED job={job_id} parts={len(fast_placements)}',flush=True)
         else:
             print(f'IRON_FASTPACK_REJECT job={job_id}',flush=True)
             fast_placements=None
-    attempts=[] if fast_placements else [(1777,3,settings)]
-    # Reserve time for a second deterministic layout if the first search stalls.
-    if mode=='fast' and not fast_placements:
-        attempts.append((2713,2,{'strategy':'sampling','budget':24,'restarts':1,'separation_effort':'fast'}))
-    if mode=='compact':
-        attempts.extend([(2713,2,IRON_COMPACT_SETTINGS),(3911,1,IRON_COMPACT_SETTINGS)])
-    best=((0,0,0),fast_placements,[],0,len(fast_placements),0) if fast_placements else None
+    # In compact mode preserve an exact certified quick layout while searching
+    # for a narrower candidate, without starting more than two bounded searches.
+    if mode=='fast':
+        attempts=[] if fast_placements else [(1777,3,None),(2713,2,IRON_COMPACT_SETTINGS)]
+    else:
+        attempts=[(1777,3,IRON_COMPACT_SETTINGS),(2713,2,IRON_COMPACT_DIAGONAL_SETTINGS)]
+    best=(fast_score,fast_placements,[],0,len(fast_placements),0) if fast_placements else None
     last_exc=None; first_unplaced=None; missing_ids=[]
     detailed_try=None
     attempt_no=0
@@ -320,7 +348,7 @@ def _execute_industrial(payload,job_id):
         seed,column_weight,attempt_settings=attempts.pop(0)
         attempt_no+=1
         try:
-            p,u,e,n,v=_run_ironnest(kits,f'{job_id}-a{attempt_no}',attempt_settings,seed=seed,column_weight=column_weight,timeout_seconds=min(remaining,65 if mode=='fast' else 110))
+            p,u,e,n,v=_run_ironnest(kits,f'{job_id}-a{attempt_no}',attempt_settings,seed=seed,column_weight=column_weight,timeout_seconds=min(remaining,65 if mode=='fast' else 60))
             if u or len(p)!=n:
                 if first_unplaced is None: first_unplaced=len(u)
                 if not missing_ids:
@@ -328,7 +356,7 @@ def _execute_industrial(payload,job_id):
                     missing_ids=[part_ids[int(x)] for x in u if 0 <= int(x) < len(part_ids)]
                 # Reparación sólo para lotes base chicos: mantiene acotado el
                 # tiempo y ataca exactamente el caso 18/20 observado en producción.
-                if attempt_no==1 and mode!='fast' and n<=20 and 0<len(u)<=4:
+                if attempt_no==1 and mode!='fast' and len(attempts)<1 and n<=20 and 0<len(u)<=4:
                     # One bounded repair instead of three expensive retries.
                     repair={'strategy':'sampling','budget':24,'restarts':1,'separation_effort':'fast'}
                     attempts.append((2713,2,repair))
