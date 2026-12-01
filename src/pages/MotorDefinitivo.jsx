@@ -168,6 +168,8 @@ export default function MotorDefinitivo({db,onSave}){
   const [progress,setProgress]=useState('')
   const [elapsed,setElapsed]=useState(0)
   const [choosingMode,setChoosingMode]=useState(false)
+  // Opt-in compact search; production default remains the previously tested fast mode.
+  const [nestingMode,setNestingMode]=useState('fast')
   const [activeJob,setActiveJob]=useState(()=>loadActiveJob())
   const [generationSession,setGenerationSession]=useState(()=>loadGenerationSession())
   const [registeringId,setRegisteringId]=useState('')
@@ -213,7 +215,7 @@ export default function MotorDefinitivo({db,onSave}){
         timeoutMs:MAX_RECOVERY_AGE_MS,
         onProgress:p=>{setElapsed(Math.round((Date.now()-overallStartedAt)/1000));setProgress(p?.stage||'Recuperando trabajo IronNest…')},
         onJobStarted:j=>{
-          const resumed={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,startedAt:overallStartedAt,overallStartedAt,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null}
+          const resumed={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,optimizationMode:active.optimizationMode||'fast',startedAt:overallStartedAt,overallStartedAt,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null}
           saveActiveJob(resumed);setActiveJob(resumed)
         }
       })
@@ -251,12 +253,12 @@ export default function MotorDefinitivo({db,onSave}){
   const designUnits=unitsForMultiplier(pending.units,multiplier),industrial=buildIndustrialKits(designUnits)
   setBusy(true);setPlans([]);setElapsed(0)
   const started=Date.now()
-  setProgress(`Modo PLACA ×${multiplier} · IronNest · buscando 10 figuras completas…`)
+  setProgress(`Modo PLACA ×${multiplier} · IronNest ${nestingMode==='compact'?'compacto experimental':'rápido'} · buscando 10 figuras completas…`)
   try{
     const data=await solveCompleteKitsWithIronNestLab(industrial.kits,{
-      targetComplete:Math.min(10,industrial.kits.length),maxGrowth:16,optimizationMode:'fast',
+      targetComplete:Math.min(10,industrial.kits.length),maxGrowth:16,optimizationMode:nestingMode,
       onProgress:p=>{setElapsed(Math.round((Date.now()-started)/1000));setProgress(p?.stage||'IronNest calculando…')},
-      onJobStarted:j=>{const active={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,startedAt:started,overallStartedAt:started,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null};saveActiveJob(active);setActiveJob(active)}
+      onJobStarted:j=>{const active={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,optimizationMode:nestingMode,startedAt:started,overallStartedAt:started,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null};saveActiveJob(active);setActiveJob(active)}
     })
     const validation=data?.layoutValidation||{}
     if(!data?.ok||!validation.ok)throw new Error(data?.error||'IronNest no devolvió una placa geométricamente válida.')
@@ -319,7 +321,7 @@ export default function MotorDefinitivo({db,onSave}){
 
   return <>
     <Title title="Generar placas · Motor IronNest + Certificador" sub="IronNest prioriza figuras completas y después intenta agregar más mientras entren físicamente dentro de la placa." actions={<button className="primary" disabled={busy||!pending.units.length} onClick={()=>setChoosingMode(true)}>{busy?'Calculando…':'Generar una placa'}</button>}/>
-    {choosingMode&&<div className="panel" style={{border:'2px solid #d92d8a'}}><b className="block big">¿Qué vas a cortar?</b><span className="block" style={{margin:'8px 0 14px'}}>Elegilo antes de diseñar para que IronNest calcule las cantidades correctas.</span><div className="row-actions"><button className="ghost" onClick={()=>generateAutomatic(1)}>Placa simple · ×1</button><button className="primary" onClick={()=>generateAutomatic(2)}>Placa doble · ×2</button><button className="primary" onClick={()=>generateAutomatic(3)}>Placa triple · ×3</button><button className="primary" onClick={()=>generateAutomatic(4)}>Placa cuádruple · ×4</button><button className="ghost" onClick={()=>setChoosingMode(false)}>Cancelar</button></div><small className="block" style={{marginTop:10}}>Elegí ×1, ×2, ×3 o ×4 según cuántas copias vas a cortar físicamente de la misma placa.</small></div>}
+    {choosingMode&&<div className="panel" style={{border:'2px solid #d92d8a'}}><b className="block big">¿Qué vas a cortar?</b><span className="block" style={{margin:'8px 0 14px'}}>Elegilo antes de diseñar para que IronNest calcule las cantidades correctas.</span><label className="block" style={{marginBottom:14,fontWeight:700}}>Distribución <select value={nestingMode} onChange={e=>setNestingMode(e.target.value==='compact'?'compact':'fast')} style={{marginLeft:10}}><option value="fast">Rápido · modo habitual</option><option value="compact">Compacto · prueba experimental</option></select></label>{nestingMode==='compact'&&<small className="block" style={{marginBottom:12,color:'#8d3b63'}}>Prueba de mayor compactación. Puede demorar más o no mejorar el resultado. Se exige la misma certificación de piezas completas y separación mínima. No registra cortes automáticamente.</small>}<div className="row-actions"><button className="ghost" onClick={()=>generateAutomatic(1)}>Placa simple · ×1</button><button className="primary" onClick={()=>generateAutomatic(2)}>Placa doble · ×2</button><button className="primary" onClick={()=>generateAutomatic(3)}>Placa triple · ×3</button><button className="primary" onClick={()=>generateAutomatic(4)}>Placa cuádruple · ×4</button><button className="ghost" onClick={()=>setChoosingMode(false)}>Cancelar</button></div><small className="block" style={{marginTop:10}}>Elegí ×1, ×2, ×3 o ×4 según cuántas copias vas a cortar físicamente de la misma placa.</small></div>}
     <div className="notice"><b>Motor IronNest de producción</b><span>La placa real es 1230 × 580 mm. IronNest sólo acepta placas que superan la validación geométrica y conservan figuras completas.</span></div>
     <div className="panel"><div className="form-grid">
       <div><small>Figuras pendientes con SVG</small><b className="block big">{pending.units.length}</b></div>
