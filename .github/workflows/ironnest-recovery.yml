@@ -1,0 +1,24 @@
+name: IronNest - verificacion de recuperacion segura
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recovery-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener codigo
+        uses: actions/checkout@v4
+      - name: Preparar Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Instalar dependencias sin scripts de instalacion
+        run: npm ci --ignore-scripts
+      - name: Probar placas certificadas, recuperacion y errores transitorios
+        run: npm run test:ironnest-fallback

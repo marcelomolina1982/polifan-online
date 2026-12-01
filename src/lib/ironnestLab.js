@@ -11,6 +11,7 @@ async function fetchStatus(url,signal){
   catch(error){if(controller.signal.aborted&&!signal?.aborted)throw new Error('IronNest no respondió al consultar el estado durante 20 segundos. El trabajo se conserva para recuperarlo.');throw error}
   finally{clearTimeout(timeout);signal?.removeEventListener('abort',abort)}
 }
+export const isIronNestIncompleteKitError=error=>/IronNest acomodo \d+ piezas, pero faltaron \d+|IronNest no devolvió el lote completo|piezas incompletas o sin certificar/i.test(String(error?.message||error||''))
 export const isIronNestTransientError=error=>/no respondió|failed to fetch|networkerror|network error|load failed|fetch|respuesta transitoria \((?:408|425|429|500|502|503|504)\)|IronNest laboratorio supero \d+ segundos/i.test(String(error?.message||error||''))
 
 export function ironNestLabUrl(){
@@ -63,6 +64,45 @@ export async function resumeIronNestLabJob(jobId,{pollMs=1500,timeoutMs=900000,s
     return {...status.result,jobId,labUrl:base}
   }
   throw new Error(`IronNest supero ${Math.round(timeoutMs/1000)} segundos.`)
+}
+
+// Re-entering the page resumes only the last server job, not the entire
+// original sequence of layout variants. If a ten-kit job ended with a missing
+// piece, continue with a fresh nine-complete-kit search rather than stopping.
+export async function recoverIronNestJobWithNineFallback(active,kits,{
+  pollMs=1500,
+  timeoutMs=20*60*1000,
+  signal,
+  onProgress,
+  onJobStarted
+}={}){
+  if(!active?.jobId)throw new Error('Falta el identificador del trabajo IronNest.')
+  const jobKits=(kits||[]).filter(k=>(active.kitIds||[]).some(id=>String(id)===String(k.kitId)))
+  try{
+    const recovered=await resumeIronNestLabJob(active.jobId,{
+      pollMs,timeoutMs,startedAt:active.jobStartedAt||active.startedAt,signal,onProgress
+    })
+    // A recovered job bypasses solveBatch: certify its exact part inventory here.
+    const expected=new Set(jobKits.flatMap(k=>(k.parts||[]).map(p=>String(p.instanceId))))
+    const received=(recovered.placements||[]).map(p=>String(p.instanceId||''))
+    if(jobKits.length!==(active.kitIds||[]).length||!expected.size||
+       expected.size!==received.length||new Set(received).size!==expected.size||
+       received.some(id=>!expected.has(id)))
+      throw new Error('IronNest devolvió piezas incompletas o sin certificar.')
+    return {...recovered,recoveredNine:false}
+  }catch(error){
+    // No new work on network failures: the same server job may still be alive.
+    // Never retry a nine-kit job: avoid loops across browser reloads.
+    if(!isIronNestIncompleteKitError(error)||jobKits.length!==10||
+       (active.kitIds||[]).length!==10)throw error
+    onProgress?.({stage:'IronNest rechazó una pieza incompleta; buscando 9 figuras completas certificadas…'})
+    const alternative=await solveCompleteKitsWithIronNestLab(kits,{
+      targetComplete:9,maxGrowth:9,pollMs,signal,onProgress,onJobStarted
+    })
+    if(alternative.selectedKits.length!==9||!alternative.layoutValidation?.ok)
+      throw new Error('No se pudo certificar una placa de 9 figuras completas.')
+    return {...alternative,recoveredNine:true,fallbackUsed:true,requestedComplete:10}
+  }
 }
 
 export async function solveWithIronNestLab(kits,{
@@ -184,7 +224,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   const baseVariants=uniqueKitVariants(ordered,baseTarget)
   let lastBaseError=null
   let placementFailureSeen=false
-  const incompletePlacement=error=>/IronNest acomodo \d+ piezas, pero faltaron \d+|IronNest no devolvió el lote completo/i.test(String(error?.message||''))
+  const incompletePlacement=isIronNestIncompleteKitError
   const reserved=baseTarget===10?NINE_FALLBACK_RESERVE_MS:0
   for(const variant of baseVariants){
     const baseRemaining=MAX_TOTAL_SOLVE_MS-reserved-(Date.now()-startedOverall)
