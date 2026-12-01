@@ -22,3 +22,5 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Probar placas certificadas, recuperacion y errores transitorios
         run: npm run test:ironnest-fallback
+      - name: Verificar modo compacto optativo y validacion geometrica
+        run: node scripts/test-ironnest-compact-ui.mjs
