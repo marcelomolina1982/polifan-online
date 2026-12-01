@@ -24,3 +24,5 @@ jobs:
         run: npm run test:ironnest-fallback
       - name: Verificar modo compacto optativo y validacion geometrica
         run: node scripts/test-ironnest-compact-ui.mjs
+      - name: Probar combinaciones inteligentes de 10 figuras
+        run: node scripts/test-ironnest-compact-candidates.mjs
