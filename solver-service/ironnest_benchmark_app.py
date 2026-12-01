@@ -1,4 +1,5 @@
 import time, uuid, threading, multiprocessing, queue
+from shapely.geometry import Polygon
 from flask import jsonify, request, Response, redirect, url_for
 import ironnest
 import benchmark_routes as br
@@ -65,7 +66,16 @@ def _select_ironnest_diagonal_indices(kits, limit=2):
                 x0,y0,x1,y1=geom.bounds
                 w=max(.001,x1-x0); h=max(.001,y1-y0)
                 bbox=w*h
-                unused=max(0.0,min(1.0,1.0-float(geom.area)/bbox))
+                # IronNest packs exterior contours (holes=[]), so an inner
+                # cutout must not be mistaken for free *external* envelope
+                # space. Use filled exteriors to rank rotation opportunities.
+                if geom.geom_type=='Polygon':
+                    outer_area=float(Polygon(geom.exterior).area)
+                elif geom.geom_type=='MultiPolygon':
+                    outer_area=sum(float(Polygon(g.exterior).area) for g in geom.geoms)
+                else:
+                    outer_area=float(geom.area)
+                unused=max(0.0,min(1.0,1.0-outer_area/bbox))
                 aspect=max(w,h)/min(w,h)
                 opportunity=unused+0.20*min(2.0,max(0.0,aspect-1.0))
                 if opportunity>=0.09:
