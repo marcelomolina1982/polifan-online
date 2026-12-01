@@ -97,7 +97,7 @@ export async function recoverIronNestJobWithNineFallback(active,kits,{
        (active.kitIds||[]).length!==10)throw error
     onProgress?.({stage:'IronNest rechazó una pieza incompleta; buscando 9 figuras completas certificadas…'})
     const alternative=await solveCompleteKitsWithIronNestLab(kits,{
-      targetComplete:9,maxGrowth:9,pollMs,signal,onProgress,onJobStarted
+      targetComplete:9,maxGrowth:9,optimizationMode:active.optimizationMode==='compact'?'compact':'fast',pollMs,signal,onProgress,onJobStarted
     })
     if(alternative.selectedKits.length!==9||!alternative.layoutValidation?.ok)
       throw new Error('No se pudo certificar una placa de 9 figuras completas.')
