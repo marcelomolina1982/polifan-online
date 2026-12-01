@@ -74,8 +74,9 @@ def main():
     shelf=_fastpack_rectangles(kits)
     rows.append({'strategy':'shelf','seconds':round(time.monotonic()-start,2),**certification(shelf)})
     for name,settings in [
-        ('orthogonal',IRON_COMPACT_SETTINGS),
-        ('two-selective-diagonals',IRON_COMPACT_DIAGONAL_SETTINGS)
+        ('orthogonal-4.5mm',IRON_COMPACT_SETTINGS),
+        ('two-selective-diagonals-4.5mm',{**IRON_COMPACT_DIAGONAL_SETTINGS,'solver_gap_mm':4.5}),
+        ('two-selective-diagonals-3.5mm',IRON_COMPACT_DIAGONAL_SETTINGS)
     ]:
         start=time.monotonic()
         try:
@@ -89,7 +90,7 @@ def main():
         rows.append({'strategy':name,'seconds':round(time.monotonic()-start,2),**result})
 
     print('IRONNEST_SYNTHETIC_COMPARISON '+json.dumps(rows,ensure_ascii=False))
-    assert len(rows)==3
+    assert len(rows)==4
     # Do not assert that the heuristic produces all pieces; report failures honestly.
     for r in rows:
         if r.get('certified'):
