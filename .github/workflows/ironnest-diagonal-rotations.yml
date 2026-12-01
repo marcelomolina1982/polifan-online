@@ -1,0 +1,32 @@
+name: IronNest diagonal rotations experimental
+
+on:
+  pull_request:
+    branches: [motor-ironnest-hardbound-lab]
+    paths:
+      - 'solver-service/ironnest_benchmark_app.py'
+      - 'solver-service/test_ironnest_compact_backup.py'
+      - 'solver-service/test_ironnest_compact_real_solver.py'
+      - '.github/workflows/ironnest-diagonal-rotations.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify-diagonal-option:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check Python syntax
+        run: python -m py_compile solver-service/ironnest_benchmark_app.py solver-service/test_ironnest_compact_backup.py solver-service/test_ironnest_compact_real_solver.py
+      - name: Install isolated solver dependencies
+        run: python -m pip install -r solver-service/requirements.txt
+      - name: Verify exact-certified fallback and capped rotations
+        run: cd solver-service && python test_ironnest_compact_backup.py
+      - name: Verify real IronNest engine handles selective diagonals
+        timeout-minutes: 2
+        run: cd solver-service && python test_ironnest_compact_real_solver.py
