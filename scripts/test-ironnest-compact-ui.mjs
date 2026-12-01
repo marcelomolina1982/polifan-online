@@ -18,7 +18,7 @@ assert.match(motor,/<option value="compact">/)
 assert.match(motor,/setNestingMode\(e\.target\.value==='compact'\?'compact':'fast'\)/)
 
 // Compact is only an optimization preference; safety constraints remain exact.
-assert.match(motor,/const REQUIRED_GAP_MM=2\.5/)
+assert.match(motor,/const REQUIRED_GAP_MM=3/)
 assert.match(motor,/minGap<REQUIRED_GAP_MM/)
 assert.match(motor,/conflicts!==0\|\|border!==0/)
 assert.match(motor,/registerPlan\(plan\)/)

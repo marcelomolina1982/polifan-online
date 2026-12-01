@@ -97,7 +97,7 @@ export function isCertifiedCompleteKitResult(result,kits){
   const gap=Number(cert.minimumMeasuredGapMm)
   const conflicts=Number(cert.conflicts??cert.collisionCount??0)
   const outside=(cert.strictOutsidePlate||[]).length+(cert.outsidePlate||[]).length
-  return Number.isFinite(gap)&&gap>=2.5&&conflicts===0&&outside===0
+  return Number.isFinite(gap)&&gap>=3&&conflicts===0&&outside===0
 }
 
 // More complete figures outrank width or gap. When the count is tied, preserve
@@ -126,7 +126,7 @@ export async function recoverIronNestJobWithNineFallback(active,kits,{
       pollMs,timeoutMs,startedAt:active.jobStartedAt||active.startedAt,signal,onProgress
     })
     // A recovered job bypasses solveBatch. Certify every expected part,
-    // its owning kit, the 2.5mm gap and all plate boundaries explicitly.
+    // its owning kit, the 3mm production gap and all plate boundaries explicitly.
     if(jobKits.length!==(active.kitIds||[]).length||
        !isCertifiedCompleteKitResult(recovered,jobKits))
       throw new Error('IronNest devolvió piezas incompletas o sin certificar.')
@@ -299,7 +299,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
     const measuredGap=Number(certificate.minimumMeasuredGapMm)
     const conflicts=Number(certificate.conflicts??certificate.collisionCount??0)
     const outside=(certificate.strictOutsidePlate||[]).length+(certificate.outsidePlate||[]).length
-    if(!Number.isFinite(measuredGap)||measuredGap<2.5||conflicts!==0||outside!==0)
+    if(!Number.isFinite(measuredGap)||measuredGap<3||conflicts!==0||outside!==0)
       throw new Error(`IronNest rechazó un candidato geométrico: gap ${Number.isFinite(measuredGap)?measuredGap.toFixed(3):'-'} mm, conflictos ${conflicts}, borde ${outside}.`)
     const ids=new Set((result.placements||[]).map(p=>String(p.kitId||'')).filter(Boolean))
     const selected=batch.filter(k=>ids.has(String(k.kitId)))

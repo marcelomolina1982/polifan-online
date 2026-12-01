@@ -167,7 +167,7 @@ function composeIndustrialSvg(placements,partMap){
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1230mm" height="580mm" viewBox="0 0 1230 580" overflow="hidden">${pieces.join('')}</svg>`
 }
 
-const REQUIRED_GAP_MM=2.5
+const REQUIRED_GAP_MM=3
 const MAX_RECOVERY_AGE_MS=20*60*1000
 
 export default function MotorDefinitivo({db,onSave}){

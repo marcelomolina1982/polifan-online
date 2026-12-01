@@ -57,7 +57,7 @@ assert.equal(out.fallbackUsed,false,'Do not settle for nine when a 10-kit varian
 assert.ok(starts.some(batch=>batch.length===10&&
   batch.every(k=>chosen.has(k.kitId))),'New replacement combination was not tried')
 assert.equal(out.layoutValidation.minimumMeasuredGapMm,3.8)
-// Backend may claim layoutValidation.ok=true but return a gap below 2.5mm.
+// Backend may claim layoutValidation.ok=true but return a gap below 3mm.
 // Compact mode must reject *every* ten-kit candidate and return a valid nine.
 const invalidStarts=[]
 globalThis.fetch=async(url,options={})=>{
@@ -79,7 +79,7 @@ globalThis.fetch=async(url,options={})=>{
 const safeFallback=await lab.solveCompleteKitsWithIronNestLab(kits,{
   optimizationMode:'compact',targetComplete:10,maxGrowth:9,pollMs:1
 })
-assert.equal(safeFallback.selectedKits.length,9,'Ten-kit geometry below 2.5mm must not be certified')
+assert.equal(safeFallback.selectedKits.length,9,'Ten-kit geometry below 3mm must not be certified')
 assert.equal(safeFallback.fallbackUsed,true)
 assert.equal(safeFallback.layoutValidation.minimumMeasuredGapMm,3.2)
 assert.ok(invalidStarts.some(batch=>batch.length===10))
