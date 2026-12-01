@@ -240,6 +240,14 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
     if(!result.ok||!result.layoutValidation?.ok||received.length!==expected.size||
        new Set(received).size!==expected.size||received.some(id=>!expected.has(id)))
       throw new Error(result.error||'IronNest devolvió piezas incompletas o sin certificar.')
+    // A successful HTTP result is not enough: never make it the "best"
+    // candidate unless it passes the same hard physical rules as the UI.
+    const certificate=result.layoutValidation||{}
+    const measuredGap=Number(certificate.minimumMeasuredGapMm)
+    const conflicts=Number(certificate.conflicts??certificate.collisionCount??0)
+    const outside=(certificate.strictOutsidePlate||[]).length+(certificate.outsidePlate||[]).length
+    if(!Number.isFinite(measuredGap)||measuredGap<2.5||conflicts!==0||outside!==0)
+      throw new Error(`IronNest rechazó un candidato geométrico: gap ${Number.isFinite(measuredGap)?measuredGap.toFixed(3):'-'} mm, conflictos ${conflicts}, borde ${outside}.`)
     const ids=new Set((result.placements||[]).map(p=>String(p.kitId||'')).filter(Boolean))
     const selected=batch.filter(k=>ids.has(String(k.kitId)))
     if(selected.length!==batch.length)throw new Error(result.error||'IronNest no devolvió el lote completo.')
@@ -268,7 +276,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   }
   // Un error geométrico de 10 figuras abre una alternativa de 9 completas,
   // pero sólo si queda tiempo suficiente y la certificación valida TODO.
-  if(!best&&baseTarget===10&&placementFailureSeen){
+  if(!best&&baseTarget===10&&(placementFailureSeen||optimizationMode==='compact')){
     const fallbackVariants=uniqueKitVariants(ordered,9)
     if(optimizationMode==='compact'){
       const seenNine=new Set(fallbackVariants.map(v=>v.key))
