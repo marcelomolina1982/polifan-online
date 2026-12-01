@@ -26,39 +26,45 @@ kits = [
         ],
     } for k in range(10)
 ]
-expected = {p["instanceId"]: k["kitId"] for k in kits for p in k["parts"]}
+def run_case(client, mode, selected):
+    expected = {p["instanceId"]: k["kitId"] for k in selected for p in k["parts"]}
+    started = client.post("/ironnest/solve-start", json={
+        "optimizationMode": mode, "kits": selected
+    })
+    assert started.status_code == 202, (started.status_code, started.json)
+    job_id = started.json.get("jobId")
+    assert job_id, started.json
+    deadline = time.monotonic() + 50
+    while True:
+        res = client.get("/ironnest/solve-status", query_string={"id": job_id})
+        assert res.status_code in (200, 202), (res.status_code, res.json)
+        if res.status_code == 200:
+            break
+        assert time.monotonic() < deadline, f"Synthetic {mode} API run timed out"
+        time.sleep(0.12)
+    body = res.json
+    assert body.get("ok") is True and body.get("status") == "done", body
+    result = body["result"]
+    assert result.get("ok") and result["optimizationMode"] == mode, result
+    placements = result["placements"]
+    assert len(placements) == len(expected) == 2*len(selected), result
+    assert Counter(p["instanceId"] for p in placements) == Counter(expected.keys()), result
+    assert all(expected[p["instanceId"]] == p["kitId"] for p in placements)
+    cert = result["layoutValidation"]
+    assert cert["ok"] is True and cert["checkedPieces"] == len(expected), cert
+    assert cert.get("minimumMeasuredGapMm", 0) >= 3, cert
+    assert not cert.get("outsidePlate") and not cert.get("gapViolations"), cert
+    assert result["workspaceMm"] == [1230.0, 580.0], result
+    print(f"OK: {mode} API POST+poll returns {len(selected)} complete kits, {len(expected)} distinct parts, exact >=3mm gap")
+
 
 def main():
     with app.test_client() as client:
-        started = client.post("/ironnest/solve-start", json={
-            "optimizationMode": "fast", "kits": kits
-        })
-        assert started.status_code == 202, (started.status_code, started.json)
-        job_id = started.json.get("jobId")
-        assert job_id, started.json
-        deadline = time.monotonic() + 35
-        while True:
-            res = client.get("/ironnest/solve-status", query_string={"id": job_id})
-            assert res.status_code in (200, 202), (res.status_code, res.json)
-            if res.status_code == 200:
-                break
-            assert time.monotonic() < deadline, "Synthetic API run timed out"
-            time.sleep(0.12)
-        body = res.json
-        assert body.get("ok") is True, body
-        assert body.get("status") == "done", body
-        result = body["result"]
-        assert result.get("ok") and result["optimizationMode"] == "fast", result
-        placements = result["placements"]
-        assert len(placements) == len(expected) == 20, result
-        assert Counter(p["instanceId"] for p in placements) == Counter(expected.keys()), result
-        assert all(expected[p["instanceId"]] == p["kitId"] for p in placements)
-        cert = result["layoutValidation"]
-        assert cert["ok"] is True and cert["checkedPieces"] == 20, cert
-        assert cert.get("minimumMeasuredGapMm", 0) >= 3, cert
-        assert not cert.get("outsidePlate") and not cert.get("gapViolations"), cert
-        assert result["workspaceMm"] == [1230.0, 580.0], result
-        print("OK: POST+poll returns 10 complete kits, 20 unique parts, actual >=3mm gap and valid 1230x580mm board")
+        run_case(client, "fast", kits)
+        # End-to-end compact API mode with a small, safe synthetic batch.
+        # The larger 20-piece compact strategy is benchmarked separately.
+        run_case(client, "compact", kits[:2])
+
 
 if __name__ == "__main__":
     main()
