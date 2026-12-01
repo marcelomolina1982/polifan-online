@@ -69,6 +69,49 @@ export async function resumeIronNestLabJob(jobId,{pollMs=1500,timeoutMs=900000,s
 // Re-entering the page resumes only the last server job, not the entire
 // original sequence of layout variants. If a ten-kit job ended with a missing
 // piece, continue with a fresh nine-complete-kit search rather than stopping.
+// Validate exactly the pieces in one certified complete-kit result. This is
+// also used when comparing a resumed job to the last known good layout.
+export function isCertifiedCompleteKitResult(result,kits){
+  if(!result?.ok||!result?.layoutValidation?.ok||!Array.isArray(kits)||!kits.length)return false
+  const expected=new Map(),kitIds=new Set()
+  for(const kit of kits){
+    const kitId=String(kit?.kitId||'')
+    if(!kitId||kitIds.has(kitId)||!Array.isArray(kit.parts)||!kit.parts.length)return false
+    kitIds.add(kitId)
+    for(const part of kit.parts){
+      const partId=String(part?.instanceId||'')
+      if(!partId||expected.has(partId))return false
+      expected.set(partId,kitId)
+    }
+  }
+  const placements=result.placements
+  if(!Array.isArray(placements)||placements.length!==expected.size)return false
+  const received=new Set()
+  for(const placement of placements){
+    const partId=String(placement?.instanceId||'')
+    const kitId=String(placement?.kitId||'')
+    if(!expected.has(partId)||expected.get(partId)!==kitId||received.has(partId))return false
+    received.add(partId)
+  }
+  const cert=result.layoutValidation
+  const gap=Number(cert.minimumMeasuredGapMm)
+  const conflicts=Number(cert.conflicts??cert.collisionCount??0)
+  const outside=(cert.strictOutsidePlate||[]).length+(cert.outsidePlate||[]).length
+  return Number.isFinite(gap)&&gap>=2.5&&conflicts===0&&outside===0
+}
+
+// More complete figures outrank width or gap. When the count is tied, preserve
+// the most urgent figures before using a smaller positive occupied width.
+function preferCertifiedKitResult(candidate,incumbent,allKits){
+  if(candidate.selectedKits.length!==incumbent.selectedKits.length)
+    return candidate.selectedKits.length>incumbent.selectedKits.length
+  const urgent=new Set([...allKits].sort((a,b)=>kitPriority(a)-kitPriority(b)).slice(0,4).map(k=>String(k.kitId)))
+  const coverage=x=>x.selectedKits.filter(k=>urgent.has(String(k.kitId))).length
+  if(coverage(candidate)!==coverage(incumbent))return coverage(candidate)>coverage(incumbent)
+  const a=Number(candidate.usedWidthMm),b=Number(incumbent.usedWidthMm)
+  return Number.isFinite(a)&&Number.isFinite(b)&&a>0&&b>0&&a+2.5<b
+}
+
 export async function recoverIronNestJobWithNineFallback(active,kits,{
   pollMs=1500,
   timeoutMs=20*60*1000,
@@ -82,14 +125,24 @@ export async function recoverIronNestJobWithNineFallback(active,kits,{
     const recovered=await resumeIronNestLabJob(active.jobId,{
       pollMs,timeoutMs,startedAt:active.jobStartedAt||active.startedAt,signal,onProgress
     })
-    // A recovered job bypasses solveBatch: certify its exact part inventory here.
-    const expected=new Set(jobKits.flatMap(k=>(k.parts||[]).map(p=>String(p.instanceId))))
-    const received=(recovered.placements||[]).map(p=>String(p.instanceId||''))
-    if(jobKits.length!==(active.kitIds||[]).length||!expected.size||
-       expected.size!==received.length||new Set(received).size!==expected.size||
-       received.some(id=>!expected.has(id)))
+    // A recovered job bypasses solveBatch. Certify every expected part,
+    // its owning kit, the 2.5mm gap and all plate boundaries explicitly.
+    if(jobKits.length!==(active.kitIds||[]).length||
+       !isCertifiedCompleteKitResult(recovered,jobKits))
       throw new Error('IronNest devolvió piezas incompletas o sin certificar.')
-    return {...recovered,recoveredNine:false}
+    const latest={...recovered,selectedKits:jobKits,recoveredNine:false}
+    const prior=active.fallbackResult
+    const priorIds=(prior?.selectedKits||[]).map(k=>String(k.kitId||''))
+    const priorKits=priorIds.map(id=>(kits||[]).find(k=>String(k.kitId)===id)).filter(Boolean)
+    if(prior?.jobId&&priorKits.length===priorIds.length&&
+       isCertifiedCompleteKitResult(prior,priorKits)){
+      const stored={...prior,selectedKits:priorKits,recoveredNine:false,restoredBest:true}
+      if(preferCertifiedKitResult(stored,latest,kits)){
+        onProgress?.({stage:'IronNest recuperó y conservó la mejor placa certificada anterior…'})
+        return stored
+      }
+    }
+    return latest
   }catch(error){
     // No new work on network failures: the same server job may still be alive.
     // Never retry a nine-kit job: avoid loops across browser reloads.
