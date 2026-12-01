@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Title} from '../components/UI'
 import {pendingCutByDelivery,normalizeFigureKey} from '../lib/inventory'
 import {today} from '../lib/format'
-import {solveCompleteKitsWithIronNestLab,resumeIronNestLabJob,isIronNestTransientError} from '../lib/ironnestLab'
+import {solveCompleteKitsWithIronNestLab,recoverIronNestJobWithNineFallback,isIronNestTransientError} from '../lib/ironnestLab'
 
 const LAB_STORAGE='polifan-motor-lab-last-plan-v5'
 const ACTIVE_JOB_STORAGE='polifan-ironnest-active-job-v3'
@@ -209,11 +209,19 @@ export default function MotorDefinitivo({db,onSave}){
     setBusy(true);setElapsed(Math.max(0,Math.round((Date.now()-overallStartedAt)/1000)))
     setProgress(`Recuperando trabajo IronNest ${String(active.jobId).slice(0,8)}…`)
     try{
-      const data=await resumeIronNestLabJob(active.jobId,{startedAt:jobStartedAt,timeoutMs:MAX_RECOVERY_AGE_MS,onProgress:p=>{setElapsed(Math.round((Date.now()-overallStartedAt)/1000));setProgress(p?.stage||'Recuperando trabajo IronNest…')}})
+      const data=await recoverIronNestJobWithNineFallback(active,industrial.kits,{
+        timeoutMs:MAX_RECOVERY_AGE_MS,
+        onProgress:p=>{setElapsed(Math.round((Date.now()-overallStartedAt)/1000));setProgress(p?.stage||'Recuperando trabajo IronNest…')},
+        onJobStarted:j=>{
+          const resumed={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,startedAt:overallStartedAt,overallStartedAt,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null}
+          saveActiveJob(resumed);setActiveJob(resumed)
+        }
+      })
       const validation=data?.layoutValidation||{},minGap=Number(validation.minimumMeasuredGapMm),conflicts=Number(validation.conflicts??validation.collisionCount??0),border=Number((validation.strictOutsidePlate||[]).length+(validation.outsidePlate||[]).length)
       if(!data?.ok||!validation.ok||!Number.isFinite(minGap)||minGap<REQUIRED_GAP_MM||conflicts!==0||border!==0)throw new Error(data?.error||'El trabajo recuperado no superó la certificación geométrica.')
-      const selectedUnits=selectedKits.map(k=>industrial.unitMap.get(String(k.kitId))).filter(Boolean),composed=composeIndustrialSvg(data.placements||[],industrial.partMap),produced=Math.min(pending.units.length,selectedUnits.length*multiplier)
-      const plan={id:crypto.randomUUID(),jobId:String(active.jobId),createdAt:new Date().toISOString(),number:1,units:selectedUnits,summary:summarizeUnits(selectedUnits),date:selectedUnits.map(u=>u.date).filter(Boolean).sort()[0]||today(),registered:false,deferred:Math.max(0,pending.units.length-produced),status:'CERTIFICADO',minGap:minGap.toFixed(4),conflicts:0,border:0,seconds:Number(data.elapsedSeconds||0).toFixed(2),svgText:composed,error:'',density:Number(data.geometricOccupancyPct??0),stripWidthMm:Number(data.usedWidthMm||0),industrialSeconds:Number(data.elapsedSeconds||0),rotationStep:'IronNest',reachedMinimum:selectedUnits.length>=10,candidatePool:industrial.kits.length,rejectedCount:Math.max(0,industrial.kits.length-selectedUnits.length),source:'IronNest producción · trabajo recuperado',warning:selectedUnits.length<10?'Placa de 9 figuras completas certificadas; revisá antes de registrar el corte.':'',partialExtra:null,targetDensityReached:null,fixedHoleFill:false,multiplier,produced}
+      const completedKits=data.recoveredNine?data.selectedKits:selectedKits
+      const selectedUnits=completedKits.map(k=>industrial.unitMap.get(String(k.kitId))).filter(Boolean),composed=composeIndustrialSvg(data.placements||[],industrial.partMap),produced=Math.min(pending.units.length,selectedUnits.length*multiplier)
+      const plan={id:crypto.randomUUID(),jobId:String(active.jobId),createdAt:new Date().toISOString(),number:1,units:selectedUnits,summary:summarizeUnits(selectedUnits),date:selectedUnits.map(u=>u.date).filter(Boolean).sort()[0]||today(),registered:false,deferred:Math.max(0,pending.units.length-produced),status:'CERTIFICADO',minGap:minGap.toFixed(4),conflicts:0,border:0,seconds:Number(data.elapsedSeconds||0).toFixed(2),svgText:composed,error:'',density:Number(data.geometricOccupancyPct??0),stripWidthMm:Number(data.usedWidthMm||0),industrialSeconds:Number(data.elapsedSeconds||0),rotationStep:'IronNest',reachedMinimum:selectedUnits.length>=10,candidatePool:industrial.kits.length,rejectedCount:Math.max(0,industrial.kits.length-selectedUnits.length),source:data.recoveredNine?'IronNest producción · recuperación alternativa de 9 completas':'IronNest producción · trabajo recuperado',warning:selectedUnits.length<10?'Placa de 9 figuras completas certificadas; revisá antes de registrar el corte.':'',partialExtra:null,targetDensityReached:null,fixedHoleFill:false,multiplier,produced}
       setPlans([plan]);savePlans([plan]);clearActiveJob();setActiveJob(null);const finishedSession={...(loadGenerationSession()||{}),sessionId:active.sessionId||active.jobId,jobId:String(active.jobId),multiplier:Number(active.multiplier||1),status:'finished',finishedAt:Date.now()};saveGenerationSession(finishedSession);setGenerationSession(finishedSession);setProgress(`IronNest recuperado · ${selectedUnits.length} figuras completas · gap ${minGap.toFixed(4)} mm`)
     }catch(error){
       const age=Math.max(0,Date.now()-jobStartedAt)
