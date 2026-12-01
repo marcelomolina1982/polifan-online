@@ -165,7 +165,8 @@ export function uniqueKitVariants(kits,target,{explore=false}={}){
   const ordered=[...(kits||[])].sort((a,b)=>kitPriority(a)-kitPriority(b))
   const variants=[],seen=new Set()
   const push=(label,list)=>{
-    const picked=list.slice(0,target)
+    const used=new Set()
+    const picked=list.filter(k=>{const id=String(k.kitId);if(used.has(id))return false;used.add(id);return true}).slice(0,target)
     if(picked.length!==target||completeKitPieceCount(picked)>60)return
     const key=picked.map(k=>k.kitId).sort().join('|')
     if(seen.has(key))return
