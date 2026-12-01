@@ -18,6 +18,16 @@ def main():
         {'parts':[{'geom':concave,'allowRotate':False},
                   {'geom':box(0,0,100,100),'allowRotate':True}]}
     ],limit=2)==[]
+    # A round/square frame can contain a huge empty inner opening, but the
+    # external contour does not gain anything by diagonal rotation.
+    ring=Polygon([(0,0),(100,0),(100,100),(0,100)],
+        holes=[[(6,6),(94,6),(94,94),(6,94)]])
+    assert ring.is_valid
+    assert _select_ironnest_diagonal_indices([
+        {'parts':[{'geom':ring,'allowRotate':True},
+                  {'geom':concave,'allowRotate':True}]}
+    ],limit=2)==[1], 'Inner cutout incorrectly chosen over concave external outline'
+
     kits=[]
     for i in range(2):
         kits.append({'kitId':f'synthetic-{i}','parts':[
