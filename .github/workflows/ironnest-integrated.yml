@@ -51,3 +51,6 @@ jobs:
       - name: Test actual Flask job API with ten synthetic complete kits
         timeout-minutes: 2
         run: cd solver-service && python test_ironnest_integrated_api.py
+      - name: Compare 4.5mm versus 3.5mm on identical irregular synthetic shapes
+        timeout-minutes: 3
+        run: cd solver-service && python -u benchmark_ironnest_compact_20.py
