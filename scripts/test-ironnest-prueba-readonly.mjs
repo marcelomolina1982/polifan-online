@@ -9,7 +9,7 @@ const motor=fs.readFileSync(new URL('../src/pages/MotorDefinitivo.jsx',import.me
 for(const item of [
   'loadV2Sections(NEEDED)',
   "const NEEDED=['orders','movements','stockMin','figures','cutBatches','svgLibrary']",
-  "const STAGING_HOST='polifan-ironnest-compact-staging.onrender.com'",
+  "const STAGING_HOST='polifan-motor-1230-bench-v2.onrender.com'",
   'function safeEngine(text)',
   'url.hostname!==STAGING_HOST',
   "function certify(result,kits)",
