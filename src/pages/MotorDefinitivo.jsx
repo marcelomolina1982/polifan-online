@@ -358,3 +358,6 @@ export default function MotorDefinitivo({db,onSave}){
     </tbody></table></div>
   </>
 }
+// Pure selection/geometry helpers reused by the isolated READ-ONLY benchmark screen.
+// Nothing in that screen can call the operational registerPlan handler.
+export {libraryIndex, pendingUnits, buildIndustrialKits, composeIndustrialSvg}
