@@ -1,0 +1,18 @@
+# PLAN ONLY. This file is NOT an instruction to deploy automatically.
+# Reuse ONLY the old lab whose initial build failed on 2026-08-27.
+# This cannot be applied without explicit approval of the Render Blueprint plan.
+services:
+  - type: web
+    name: polifan-motor-1230-bench-v2
+    runtime: python
+    plan: free
+    region: oregon
+    repo: https://github.com/marcelomolina1982/polifan-online
+    branch: plan/ironnest-reuse-bench-v2-20261202
+    autoDeployTrigger: off
+    buildCommand: cd solver-service && pip install -r requirements.txt
+    startCommand: cd solver-service && gunicorn -b 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 600 --graceful-timeout 30 ironnest_benchmark_app:app
+    healthCheckPath: /health
+    envVars:
+      - key: MOTOR_RUNTIME_BUILD
+        value: ironnest-compact-staging-20261202
