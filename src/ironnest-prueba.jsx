@@ -10,7 +10,7 @@ import './ironnest-prueba.css'
 
 const NEEDED=['orders','movements','stockMin','figures','cutBatches','svgLibrary']
 const MAX_SECONDS=270
-const STAGING_HOST='polifan-ironnest-compact-staging.onrender.com'
+const STAGING_HOST='polifan-motor-1230-bench-v2.onrender.com'
 
 function safeEngine(text){
   let url
@@ -175,7 +175,7 @@ function Trial(){
       <p className="prueba-selection">{summary||'No se encontraron figuras compatibles con base y tapa.'}</p>
       <section className="prueba-engine">
         <label>Motor separado de pruebas (nunca producción)
-          <input value={engine} disabled={!!running} onChange={e=>setEngine(e.target.value)} placeholder="https://polifan-ironnest-compact-staging.onrender.com o http://localhost:5055"/>
+          <input value={engine} disabled={!!running} onChange={e=>setEngine(e.target.value)} placeholder="https://polifan-motor-1230-bench-v2.onrender.com o http://localhost:5055"/>
         </label>
         <small>Si todavía no hay motor de prueba disponible, la generación queda bloqueada. Esta pantalla jamás utiliza el motor de producción.</small>
       </section>
