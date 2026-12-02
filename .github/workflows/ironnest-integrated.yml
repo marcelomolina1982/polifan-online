@@ -29,6 +29,18 @@ jobs:
           node scripts/test-ironnest-keep-best-on-resume.mjs
       - name: Compile complete application (no deployment)
         run: npm run build
+      - name: Audit read-only staging screen
+        run: npm run test:ironnest-prueba
+      - name: Compile independent read-only trial page
+        run: npm run build:ironnest-prueba
+      - name: Verify Vercel preview cannot serve operational app
+        env:
+          VERCEL_ENV: preview
+          VERCEL_GIT_COMMIT_REF: experiment/ironnest-integrated-20261201
+        run: |
+          npx vite build
+          test -f dist/ironnest-prueba.html
+          test ! -e dist/index.html
 
   backend-api-contract:
     runs-on: ubuntu-latest
