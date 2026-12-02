@@ -29,6 +29,8 @@ jobs:
           node scripts/test-ironnest-keep-best-on-resume.mjs
       - name: Compile complete application (no deployment)
         run: npm run build
+      - name: Verify Vercel branch whitelist leaves operational sites protected
+        run: node scripts/test-vercel-branch-allowlist.mjs
       - name: Audit read-only staging screen
         run: npm run test:ironnest-prueba
       - name: Compile independent read-only trial page
