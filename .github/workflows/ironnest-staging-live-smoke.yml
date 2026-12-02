@@ -1,0 +1,24 @@
+name: IronNest staging live smoke (synthetic only)
+
+on:
+  push:
+    branches: [plan/ironnest-reuse-bench-v2-20261202]
+    paths:
+      - scripts/smoke-ironnest-staging-live.mjs
+      - .github/workflows/ironnest-staging-live-smoke.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-staging-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify real staging service using synthetic-only 2-kit jobs
+        run: node scripts/smoke-ironnest-staging-live.mjs
