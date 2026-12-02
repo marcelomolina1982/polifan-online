@@ -25,6 +25,7 @@ jobs:
           node scripts/test-ironnest-compact-ui.mjs
           node scripts/test-ironnest-compact-candidates.mjs
           node scripts/test-ironnest-compact-rebase.mjs
+          node scripts/test-ironnest-compact-direct-18.mjs
           node scripts/test-ironnest-keep-best-on-resume.mjs
       - name: Compile complete application (no deployment)
         run: npm run build
