@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "case \"$VERCEL_PROJECT_ID:$VERCEL_GIT_COMMIT_REF\" in \"prj_ZDDrywKjX6lBXYL8LsYDNrhJhT01:app-v2-parallel\"|\"prj_BVH6xcl7iSdhFvUXp2XJJBvTLmJu:main\"|\"prj_BVH6xcl7iSdhFvUXp2XJJBvTLmJu:recovery-sparrow-ui-20260908\"|\"prj_IiFeZBpKJ6nBZHYTwkT2XRlC1aq4:experiment/ironnest-integrated-20261201\") exit 1;;*) exit 0;;esac",
+  "ignoreCommand": "node scripts/vercel-branch-allowlist.cjs",
   "redirects": [
     {
       "source": "/",
