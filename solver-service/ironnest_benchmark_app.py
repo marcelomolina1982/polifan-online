@@ -427,6 +427,29 @@ def _compact_retry_settings(has_certified_incumbent):
 
 
 def _execute_industrial(payload,job_id):
+    # Only the explicit comparison flag activates the isolated experiment.
+    if payload.get('compareGrowthOnly') is True:
+        try:
+            from ironnest_compare import compare_growth
+            from math import isfinite
+            raw=payload.get('kits') or []
+            if not 2<=len(raw)<=30:
+                raise ValueError('Comparador: se requieren entre 2 y 30 kits')
+            dense=_industrial_kits(payload,detailed=True)
+            for parsed,original in zip(dense,raw):
+                priority=original.get('priority')
+                if isinstance(priority,bool) or priority is None or not isfinite(float(priority)):
+                    raise ValueError('Comparador: prioridad numérica explícita requerida')
+                if not original.get('figure') or not original.get('kitId'):
+                    raise ValueError('Comparador: modelo e identificador requeridos')
+                parsed['priority']=float(priority)
+            result=compare_growth(dense,payload.get('incumbentPlacements'),
+                validate=br._validate_layout,width_mm=br.PLATE_WIDTH_MM,
+                height_mm=br.PLATE_HEIGHT_MM,gap_mm=br.ABSOLUTE_MIN_GAP_MM)
+            print(f'IRON_GROWTH_COMPARE job={job_id} baseline={result["baseline"]["kitCount"]} best={result["best"]["kitCount"]}',flush=True)
+            return result,200
+        except (ValueError,TypeError,KeyError) as exc:
+            return {'ok':False,'benchmarkOnly':True,'error':str(exc)},422
     kits=_industrial_kits(payload)
     mode=str(payload.get('optimizationMode') or 'fast')
     if mode not in ('fast','compact'):
@@ -437,7 +460,30 @@ def _execute_industrial(payload,job_id):
     # con semillas y sesgos distintos para obligar a IronNest a reacomodar TODO
     # el lote, no sólo intentar insertar las dos piezas faltantes al final.
     # First try conservative shelf packing; certify the original detailed SVG.
-    fast_placements=_fastpack_rectangles(kits)
+    # In a staging-only extension request, verify the existing 10-kit plate
+    # independently, then add BOTH components of one further figure.
+    # Never launch another whole-plate NFP search for this bounded experiment.
+    incremental=payload.get('incrementalOnly') is True
+    if incremental:
+        try:
+            from ironnest_incremental import try_extend_one_complete_kit
+            seed=payload.get('incumbentPlacements')
+            dense_kits=_industrial_kits(payload,detailed=True)
+            fast_placements,incremental_reason=try_extend_one_complete_kit(
+                dense_kits,seed,validate=br._validate_layout,
+                width_mm=br.PLATE_WIDTH_MM,height_mm=br.PLATE_HEIGHT_MM,
+                gap_mm=br.ABSOLUTE_MIN_GAP_MM,wall_seconds=16.0)
+            if fast_placements is None:
+                print(f'IRON_INCREMENTAL_REJECT job={job_id} reason={incremental_reason}',flush=True)
+                return {'ok':False,'error':f'No se encontraron ambas piezas adicionales: {incremental_reason}',
+                        'incrementalOnly':True,'pieceCount':sum(len(k['parts']) for k in kits)},422
+            print(f'IRON_INCREMENTAL_CERTIFIED job={job_id} pieces={len(fast_placements)}',flush=True)
+        except Exception as exc:
+            print(f'IRON_INCREMENTAL_ERROR job={job_id} error={type(exc).__name__}',flush=True)
+            return {'ok':False,'error':'No se pudo validar la extensión incremental',
+                    'incrementalOnly':True},422
+    else:
+        fast_placements=_fastpack_rectangles(kits)
     fast_score=None
     if fast_placements:
         detailed_fast=_industrial_kits(payload,detailed=True)
@@ -455,7 +501,7 @@ def _execute_industrial(payload,job_id):
     # Opt-in full-silhouette rearrangement: useful for mixed large and small
     # polifan figures where a shelf pack fails. Never change the fast default.
     # A raster candidate is worthless until exact SVG validation accepts it.
-    if mode=='compact' and sum(len(k['parts']) for k in kits)<=36:
+    if not incremental and mode=='compact' and sum(len(k['parts']) for k in kits)<=36:
         try:
             detailed_raster=_industrial_kits(payload,detailed=True)
             def accept_raster(candidate):
@@ -481,7 +527,9 @@ def _execute_industrial(payload,job_id):
             print(f'IRON_RASTER_UNAVAILABLE job={job_id} error={type(exc).__name__}',flush=True)
     # In compact mode preserve an exact certified quick layout while searching
     # for a narrower candidate, without starting more than two bounded searches.
-    if mode=='fast':
+    if incremental:
+        attempts=[]
+    elif mode=='fast':
         attempts=[] if fast_placements else [(1777,3,None),(2713,2,IRON_COMPACT_SETTINGS)]
     else:
         attempts=[(1777,3,IRON_COMPACT_SETTINGS),(2713,2,IRON_COMPACT_DIAGONAL_SETTINGS)]
