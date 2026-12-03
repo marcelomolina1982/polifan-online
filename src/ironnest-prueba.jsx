@@ -247,15 +247,18 @@ function Trial(){
           </select>
         </label>
         <label>Cómo elegir las figuras
-          <select value={selectionMode} disabled={!!running} onChange={e=>{setSelectionMode(e.target.value==='priority'?'priority':'variety');setResults({})}}>
+          <select value={selectionMode} disabled={!!running} onChange={e=>{setSelectionMode(['priority','capacity','variety'].includes(e.target.value)?e.target.value:'variety');setResults({})}}>
             <option value="variety">Más variedad · alternar modelos</option>
+            <option value="capacity">Mayor capacidad · hasta 2 por modelo</option>
             <option value="priority">Prioridad · según pedidos</option>
           </select>
         </label>
       </section>
       <p className="prueba-note">{selectionMode==='priority'
         ?'Prioridad: respeta el orden de entrega de las unidades pendientes. Un pedido grande de mates puede dominar la placa.'
-        :'Variedad: alterna modelos de toda la cola pendiente, incluso si hay más de 120 unidades de un mismo modelo. Puede postergar unidades de pedidos prioritarios; NO es una orden de corte.'} Ninguna acción registra cortes ni descuenta stock.</p>
+        :selectionMode==='capacity'
+          ?'Mayor capacidad: parte de 10 modelos variados y después intenta figuras pequeñas de toda la cola, admitiendo hasta dos por modelo cuando alcanza. No respeta el orden de entrega y NO es una orden de corte.'
+          :'Variedad: alterna modelos de toda la cola pendiente, incluso si hay más de 120 unidades de un mismo modelo. Puede postergar unidades de pedidos prioritarios; NO es una orden de corte.'} Ninguna acción registra cortes ni descuenta stock.</p>
       <p className="prueba-note">Para 11 o más figuras, el ensayo certifica primero 10 y luego intenta agregar figuras completas sin perder la última placa válida. Si queda en 10, <b>no significa que las demás entraron</b>. Cada intento sigue limitado en tiempo.</p>
       <p className="prueba-selection"><b>Seleccionadas:</b> {summary||'No se encontraron figuras compatibles con base y tapa.'}</p>
       <p className="prueba-selection"><b>Pendientes fuera de esta prueba:</b> {deferred.length} figuras {deferredSummary?'· '+deferredSummary:''}</p>
