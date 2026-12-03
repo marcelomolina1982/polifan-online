@@ -7,13 +7,14 @@ import time
 from ironnest_incremental import try_extend_one_complete_kit
 from ironnest_exchange import try_exchange_one_for_two
 from ironnest_sector import try_sector_growth
+from ironnest_selection import choose_balanced
 
 
 def _model(k):
     return str(k['figure']).strip().casefold()
 
 
-def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False, sector=False):
+def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False, sector=False, balanced=False):
     start = time.monotonic()
     by_id = {str(k['kitId']): k for k in kits}
     part_ids = [str(p['instanceId']) for k in kits for p in k['parts']]
@@ -97,6 +98,7 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
         if len(selected) != len(old)+1:
             raise ValueError('El intercambio no aumentó exactamente un kit')
         exchange = metrics(selected, result, 'exchange')
+    exchange_elapsed = time.monotonic()-exchange_start
     local = None
     sector_reason = 'No solicitado'
     sector_start = time.monotonic()
@@ -112,9 +114,15 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
     sector_elapsed = time.monotonic()-sector_start
     candidates = [x for x in (direct, local, exchange) if x is not None]
     best = max(candidates, key=lambda x: (x['kitCount'],x['distinctModels'],-x['maxModelRepeat'],x['occupancyPct'], -len(x['removedKitIds']), x['strategy']=='direct'), default=baseline)
-    return {'ok':True, 'benchmarkOnly':True, 'diagonalSearch':bool(diagonal), 'improved':best is not baseline,
+    decisions=[]
+    if balanced:
+        for c,elapsed in ((direct,direct_elapsed),(exchange,exchange_elapsed),(local,sector_elapsed)):
+            if c is not None:
+                c['searchSeconds']=round(elapsed,3)
+        best,decisions=choose_balanced(baseline,candidates,gap_mm=gap_mm)
+    return {'ok':True, 'benchmarkOnly':True, 'balancedSelection':bool(balanced), 'selectionDecisions':decisions, 'diagonalSearch':bool(diagonal), 'improved':best is not baseline,
             'baseline':baseline, 'direct':direct, 'exchange':exchange, 'sector':local, 'best':best,
             'sectorSearch':bool(sector), 'sectorReason':sector_reason, 'sectorSeconds':round(sector_elapsed,3),
             'exchangeReason':reason, 'directSeconds':round(direct_elapsed,3),
-            'exchangeSeconds':round(time.monotonic()-exchange_start,3),
+            'exchangeSeconds':round(exchange_elapsed,3),
             'elapsedSeconds':round(time.monotonic()-start,3)}
