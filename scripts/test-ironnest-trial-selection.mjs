@@ -25,6 +25,26 @@ assert.equal(variety[2].kitId,'cat-0')
 assert.equal(selectTrialKits(kits,15,'variety').length,15)
 assert.ok(TRIAL_COUNT_OPTIONS.includes(13)&&TRIAL_COUNT_OPTIONS.includes(14)&&TRIAL_COUNT_OPTIONS.includes(15))
 assert.equal(JSON.stringify(kits),before,'selection must never change source data')
+
+// 15 different large figures plus one small duplicate of an already chosen
+// model: "capacity" can demonstrate >10 without reverting to 12 identical mates.
+const model=(name,i,w)=>({
+  kitId:'capacity-'+i,figure:name,
+  parts:[{instanceId:'capacity-'+i+'-p0',sourceWidthCm:w,sourceHeightCm:w},
+         {instanceId:'capacity-'+i+'-p1',sourceWidthCm:w,sourceHeightCm:w}]
+})
+const diversePool=[
+ ...Array.from({length:15},(_,i)=>model('Modelo '+i,i,15+i)),
+ model('Modelo 0',16,7)
+]
+const cap=selectTrialKits(diversePool,15,'capacity')
+assert.equal(cap.length,15)
+assert.equal(new Set(cap.map(k=>k.kitId)).size,15)
+assert.equal(cap.slice(0,10).length,10)
+assert.ok(cap.some(k=>k.kitId==='capacity-16'),'Include a small, complete second copy')
+assert.ok(Math.max(...trialModelSummary(cap).map(k=>k.qty))<=2,'Avoid excessive repeats')
+assert.equal(selectTrialKits(diversePool,15,'variety').length,15)
+
 // The user may have more than 120 mate units queued before any other model.
 // Variety must operate on ALL raw pending units, not the first 120 parsed SVGs.
 const lots=[
