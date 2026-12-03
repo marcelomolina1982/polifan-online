@@ -1,0 +1,105 @@
+"""Opt-in benchmark only: compare direct addition with one-for-two exchange.
+No persistence, order registration or SVG publication.
+"""
+from collections import Counter
+from math import isfinite
+import time
+from ironnest_incremental import try_extend_one_complete_kit
+from ironnest_exchange import try_exchange_one_for_two
+
+
+def _model(k):
+    return str(k['figure']).strip().casefold()
+
+
+def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm):
+    start = time.monotonic()
+    by_id = {str(k['kitId']): k for k in kits}
+    part_ids = [str(p['instanceId']) for k in kits for p in k['parts']]
+    if not 2 <= len(kits) <= 30 or len(by_id) != len(kits) or len(set(part_ids)) != len(part_ids):
+        raise ValueError('Lote inválido o fuera de límites')
+    if any(len(k['parts']) != 2 or not _model(k) or not isfinite(float(k['priority'])) for k in kits):
+        raise ValueError('Se requieren kits de dos piezas, modelo y prioridad explícita')
+
+    def certify(selected, placements):
+        parts = {str(p['instanceId']): p for k in selected for p in k['parts']}
+        ids = [str(p.get('instanceId') or '') for p in placements]
+        bad = {'ok': False, 'minimumMeasuredGapMm': None}, []
+        if len(ids) != len(parts) or set(ids) != set(parts):
+            return bad
+        for pose in placements:
+            part = parts[str(pose['instanceId'])]
+            if str(pose.get('kitId')) != str(part['kitId']):
+                return bad
+            if not all(isfinite(float(pose.get(key))) for key in ('xCm', 'yCm', 'angle')):
+                return bad
+            if not part.get('allowRotate', True) and abs(float(pose['angle']) % 360) > 1e-8:
+                return bad
+        cert, rows = validate(selected, placements)
+        if not cert.get('ok') or len(rows) != len(parts):
+            return bad
+        if any(g.bounds[0] < -.001 or g.bounds[1] < -.001 or
+               g.bounds[2] > width_mm+.001 or g.bounds[3] > height_mm+.001 for _, g in rows):
+            return bad
+        gap = min((a.distance(b) for i, (_, a) in enumerate(rows) for _, b in rows[i+1:]), default=0)
+        if gap < gap_mm-1e-6:
+            return bad
+        return {**cert, 'minimumMeasuredGapMm': round(gap, 4), 'ok': True}, rows
+
+    if not isinstance(seed, list) or not all(isinstance(p, dict) for p in seed):
+        raise ValueError('Falta placa base')
+    seed_ids = {str(p.get('instanceId')) for p in seed}
+    old = [k for k in kits if all(str(p['instanceId']) in seed_ids for p in k['parts'])]
+    if len(old) < 2 or not certify(old, seed)[0]['ok']:
+        raise ValueError('La base no pasó la certificación estricta')
+    old_ids = {str(k['kitId']) for k in old}
+    extras = [k for k in kits if str(k['kitId']) not in old_ids]
+    counts = Counter(_model(k) for k in old)
+
+    def metrics(selected, placements, strategy):
+        cert, rows = certify(selected, placements)
+        if not cert.get('ok'):
+            raise ValueError('Resultado sin certificar')
+        models = Counter(_model(k) for k in selected)
+        ids = {str(k['kitId']) for k in selected}
+        return {'strategy':strategy, 'kitCount':len(selected), 'pieceCount':len(placements),
+                'distinctModels':len(models), 'maxModelRepeat':max(models.values()),
+                'occupancyPct':round(100*sum(g.area for _,g in rows)/(width_mm*height_mm),3),
+                'layoutValidation':cert, 'selectedKitIds':sorted(ids),
+                'addedKitIds':sorted(ids-old_ids), 'removedKitIds':sorted(old_ids-ids),
+                'placements':placements}
+
+    baseline = metrics(old, seed, 'base')
+    direct = None
+    direct_start = time.monotonic()
+    ordered = sorted(extras, key=lambda k: (counts[_model(k)], k['priority'], sum(p['geom'].area for p in k['parts'])))
+    for extra in ordered[:4]:
+        # Prefer variety; do not increase the concentration of a single model.
+        if counts[_model(extra)] >= max(counts.values()):
+            continue
+        remaining = 12-(time.monotonic()-direct_start)
+        if remaining <= 0:
+            break
+        result, _ = try_extend_one_complete_kit(old+[extra], seed, validate=certify,
+             width_mm=width_mm, height_mm=height_mm, gap_mm=gap_mm, wall_seconds=min(3, remaining))
+        if result is not None:
+            direct = metrics(old+[extra], result, 'direct')
+            break
+    direct_elapsed = time.monotonic()-direct_start
+    exchange_start = time.monotonic()
+    result, reason = try_exchange_one_for_two(kits, seed, validate=certify, width_mm=width_mm,
+         height_mm=height_mm, gap_mm=gap_mm, wall_seconds=15, max_attempts=6)
+    exchange = None
+    if result is not None:
+        result_ids = {str(p['instanceId']) for p in result}
+        selected = [k for k in kits if all(str(p['instanceId']) in result_ids for p in k['parts'])]
+        if len(selected) != len(old)+1:
+            raise ValueError('El intercambio no aumentó exactamente un kit')
+        exchange = metrics(selected, result, 'exchange')
+    candidates = [x for x in (direct, exchange) if x is not None]
+    best = max(candidates, key=lambda x: (x['kitCount'],x['distinctModels'],-x['maxModelRepeat'],x['occupancyPct'], x['strategy']=='direct'), default=baseline)
+    return {'ok':True, 'benchmarkOnly':True, 'improved':best is not baseline,
+            'baseline':baseline, 'direct':direct, 'exchange':exchange, 'best':best,
+            'exchangeReason':reason, 'directSeconds':round(direct_elapsed,3),
+            'exchangeSeconds':round(time.monotonic()-exchange_start,3),
+            'elapsedSeconds':round(time.monotonic()-start,3)}
