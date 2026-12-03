@@ -51,7 +51,7 @@ export function canFallbackToTwelve({requested,completed,remainingMs,packingFail
 
 export function isPackingFailureResponse(status,body){
   const error=String(body?.result?.error||body?.error||'')
-  return [200,422].includes(Number(status)) && /IronNest acomodo|IronNest no encontro una distribucion completa|faltaron|lote completo|no encontro/i.test(error)
+  return [200,422,500,504].includes(Number(status)) && /IronNest acomodo|IronNest no encontro una distribucion completa|faltaron|lote completo|no encontro|IronNest supero \d+ segundos|IronNest excedi[oó] el l[ií]mite duro/i.test(error)
 }
 
 export function isCertifiedTrialResult(result,kits){
