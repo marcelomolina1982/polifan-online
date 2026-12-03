@@ -443,12 +443,21 @@ def _execute_industrial(payload,job_id):
                 if not original.get('figure') or not original.get('kitId'):
                     raise ValueError('Comparador: modelo e identificador requeridos')
                 parsed['priority']=float(priority)
-            result=compare_growth(dense,payload.get('incumbentPlacements'),
-                validate=br._validate_layout,width_mm=br.PLATE_WIDTH_MM,
-                height_mm=br.PLATE_HEIGHT_MM,gap_mm=br.ABSOLUTE_MIN_GAP_MM,
-                diagonal=payload.get('diagonalSearch') is True,
-                sector=payload.get('sectorSearch') is True,
-                balanced=payload.get('balancedSelection') is True)
+            if payload.get('progressiveSearch') is True:
+                from ironnest_progressive import progressive_growth
+                result=progressive_growth(dense,payload.get('incumbentPlacements'),
+                    validate=br._validate_layout,width_mm=br.PLATE_WIDTH_MM,
+                    height_mm=br.PLATE_HEIGHT_MM,gap_mm=br.ABSOLUTE_MIN_GAP_MM,
+                    target=payload.get('targetComplete',20),wall_seconds=payload.get('budgetSeconds',60),
+                    diagonal=payload.get('diagonalSearch') is not False,
+                    sector=payload.get('sectorSearch') is not False)
+            else:
+                result=compare_growth(dense,payload.get('incumbentPlacements'),
+                    validate=br._validate_layout,width_mm=br.PLATE_WIDTH_MM,
+                    height_mm=br.PLATE_HEIGHT_MM,gap_mm=br.ABSOLUTE_MIN_GAP_MM,
+                    diagonal=payload.get('diagonalSearch') is True,
+                    sector=payload.get('sectorSearch') is True,
+                    balanced=payload.get('balancedSelection') is True)
             print(f'IRON_GROWTH_COMPARE job={job_id} baseline={result["baseline"]["kitCount"]} best={result["best"]["kitCount"]}',flush=True)
             return result,200
         except (ValueError,TypeError,KeyError) as exc:
