@@ -1,0 +1,48 @@
+name: IronNest progressive API and UI contract
+on:
+  push:
+    branches: [experiment/ironnest-api-contract-20261203]
+permissions:
+  contents: read
+jobs:
+  api-ui-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install actual engine dependencies
+        run: python -m pip install -r solver-service/requirements.txt
+      - name: Exercise asynchronous Flask jobs with actual SVG parser
+        env:
+          IRONNEST_SYNTHETIC_API_JSON: ${{ runner.temp }}/ironnest-contract.json
+        run: cd solver-service && python -u test_ironnest_progressive_api.py
+      - name: Fetch exact tested frontend source
+        uses: actions/checkout@v4
+        with:
+          ref: ae71a5203e496856b0f603fd807050367e7d25b7
+          path: frontend-contract
+          persist-credentials: false
+      - name: Validate real API output with the real frontend reader
+        env:
+          IRONNEST_SYNTHETIC_API_JSON: ${{ runner.temp }}/ironnest-contract.json
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          import assert from 'node:assert/strict'
+          import {readProgressiveTrial} from './frontend-contract/src/lib/ironnestProgressiveTrial.js'
+          const {result,kits}=JSON.parse(fs.readFileSync(process.env.IRONNEST_SYNTHETIC_API_JSON,'utf8'))
+          const checked=readProgressiveTrial(result,kits,kits.slice(0,10))
+          assert.equal(checked.batch.length,12)
+          assert.equal(checked.placements.length,24)
+          assert.ok(checked.gap>=3)
+          assert.ok(checked.width>0)
+          assert.ok(checked.density>0)
+          assert.ok(checked.attempts.length>=2)
+          console.log('OK: real Flask result accepted by the exact read-only UI reader')
+          JS
