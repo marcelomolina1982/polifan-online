@@ -28,7 +28,7 @@ export function deferredTrialKits(requested,placed){
 export function shouldTryProgressiveGrowth({have,requested,elapsedMs,budgetMs,reserveMs=PROGRESSIVE_RESERVE_MS}){
   return have>=PROGRESSIVE_START_KITS &&
     have<requested &&
-    Number(budgetMs)-Number(elapsedMs)>=reserveMs+10000
+    Number(budgetMs)-Number(elapsedMs)>=reserveMs+130000
 }
 
 export function isBetterCertifiedTrial(candidate,incumbent){
