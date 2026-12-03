@@ -8,13 +8,15 @@ from ironnest_incremental import try_extend_one_complete_kit
 from ironnest_exchange import try_exchange_one_for_two
 from ironnest_sector import try_sector_growth
 from ironnest_selection import choose_balanced
+from ironnest_profiles import order_extras, PROFILES
 
 
 def _model(k):
     return str(k['figure']).strip().casefold()
 
 
-def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False, sector=False, balanced=False, wall_seconds=None, rescue_only=False, fair_budget=False):
+def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False, sector=False, balanced=False, wall_seconds=None, rescue_only=False, fair_budget=False, profile='default'):
+    if profile not in PROFILES:raise ValueError('Perfil de búsqueda desconocido')
     start = time.monotonic()
     deadline = start + max(0, wall_seconds) if wall_seconds is not None else float('inf')
     def remaining_budget(cap):
@@ -82,7 +84,7 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
               if sector else {'direct':available*.60,'sector':0,'exchange':available*.40}) if fair_budget else {'direct':12,'sector':15,'exchange':15}
     direct = None
     direct_start = time.monotonic()
-    ordered = sorted(extras, key=lambda k: (counts[_model(k)], k['priority'], sum(p['geom'].area for p in k['parts'])))
+    ordered = order_extras([k for k in extras if counts[_model(k)]<max(counts.values())],counts,profile)
     for extra in ordered[:4]:
         # Prefer variety; do not increase the concentration of a single model.
         if counts[_model(extra)] >= max(counts.values()):
@@ -103,7 +105,7 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
         exchange_budget = remaining_budget(slices['exchange'])
         if exchange_budget > 0 and not (rescue_only and (direct is not None or (fair_budget and local is not None))):
             result, reason = try_exchange_one_for_two(kits, seed, validate=certify, width_mm=width_mm,
-                 height_mm=height_mm, gap_mm=gap_mm, wall_seconds=exchange_budget, max_attempts=6, diagonal=diagonal)
+                 height_mm=height_mm, gap_mm=gap_mm, wall_seconds=exchange_budget, max_attempts=6, diagonal=diagonal, profile=profile)
         exchange = None
         if result is not None:
             result_ids = {str(p['instanceId']) for p in result}
@@ -120,7 +122,7 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
         sector_budget = remaining_budget(slices['sector'])
         if sector and direct is None and sector_budget > 0:
             result, sector_reason = try_sector_growth(kits, seed, validate=certify, width_mm=width_mm,
-                height_mm=height_mm, gap_mm=gap_mm, diagonal=diagonal, wall_seconds=sector_budget)
+                height_mm=height_mm, gap_mm=gap_mm, diagonal=diagonal, wall_seconds=sector_budget, profile=profile)
             if result is not None:
                 result_ids = {str(p['instanceId']) for p in result}
                 selected = [k for k in kits if all(str(p['instanceId']) in result_ids for p in k['parts'])]
@@ -148,5 +150,5 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
             'sectorSearch':bool(sector), 'sectorReason':sector_reason, 'sectorSeconds':round(sector_elapsed,3),
             'exchangeReason':reason, 'directSeconds':round(direct_elapsed,3),
             'exchangeSeconds':round(exchange_elapsed,3),
-            'fairBudget':bool(fair_budget), 'strategyBudgetSeconds':{k:round(v,3) for k,v in slices.items()},
+            'searchProfile':profile, 'fairBudget':bool(fair_budget), 'strategyBudgetSeconds':{k:round(v,3) for k,v in slices.items()},
             'elapsedSeconds':round(time.monotonic()-start,3)}
