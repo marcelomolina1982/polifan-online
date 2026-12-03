@@ -30,6 +30,8 @@ assert.equal(canFallbackToTwelve({requested:12,completed:0,remainingMs:70000,pac
 assert.equal(canFallbackToTwelve({requested:15,completed:0,remainingMs:10000,packingFailure:true}),false)
 assert.equal(canFallbackToTwelve({requested:15,completed:0,remainingMs:70000,packingFailure:false}),false)
 assert.equal(isPackingFailureResponse(422,{result:{error:'IronNest acomodo 28 piezas, pero faltaron 2.'}}),true)
+assert.equal(isPackingFailureResponse(200,{result:{error:'IronNest supero 65 segundos'}}),true)
+assert.equal(isPackingFailureResponse(200,{result:{error:'IronNest supero 60 segundos'}}),true)
 assert.equal(isPackingFailureResponse(422,{result:{error:'SVG no válido'}}),false)
 assert.equal(isPackingFailureResponse(503,{error:'Servicio no disponible'}),false)
 const two=kits.slice(0,2)
