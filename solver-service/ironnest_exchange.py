@@ -27,7 +27,7 @@ def _area(kit):
 
 def try_exchange_one_for_two(kits, seed_placements, *, validate,
                              width_mm=1230, height_mm=580, gap_mm=3.0,
-                             wall_seconds=15.0, max_attempts=6, diagonal=False):
+                             wall_seconds=15.0, max_attempts=6, diagonal=False, profile='default'):
     """Return a fully certified N+1 layout and reason, or None and reason.
 
     Only replace a kit with two at least as urgent; never reduce distinct
@@ -68,11 +68,14 @@ def try_exchange_one_for_two(kits, seed_placements, *, validate,
             score = (-d, r, _area(a) + _area(b) - _area(victim), max(_priority(a), _priority(b)))
             attempts.append((score, victim, kept, a, b))
     attempts.sort(key=lambda item: item[0])
+    if profile=='large_first':attempts.sort(key=lambda item:-(_area(item[3])+_area(item[4])))
+    elif profile=='small_first':attempts.sort(key=lambda item:_area(item[3])+_area(item[4]))
+    elif profile=='alternate':attempts=attempts[6:]+attempts[:6] if len(attempts)>6 else list(reversed(attempts))
     for _, victim, kept, a, b in attempts[:max(0, max_attempts)]:
         if time.monotonic() >= deadline:
             break
         base = [dict(p) for p in seed_placements if str(p['instanceId']) not in by_kit[str(victim['kitId'])]]
-        first, second = sorted((a,b), key=_area, reverse=True)
+        first, second = sorted((a,b), key=_area, reverse=profile not in ('small_first','alternate'))
         opts = dict(validate=validate, width_mm=width_mm, height_mm=height_mm, gap_mm=gap_mm, diagonal=diagonal)
         intermediate, _ = try_extend_one_complete_kit(kept+[first], base,
             wall_seconds=min(3.0, max(0, deadline-time.monotonic())), **opts)
