@@ -5,6 +5,7 @@ import Login from './pages/Login'
 import {loadV2Sections} from './lib/v2Data'
 import {libraryIndex,pendingUnits,buildIndustrialKits,composeIndustrialSvg} from './pages/MotorDefinitivo'
 import {buildIronNestPayload} from './lib/ironnestLab'
+import {readProgressiveTrial} from './lib/ironnestProgressiveTrial'
 import {
   selectTrialKits,trialModelSummary,TRIAL_COUNT_OPTIONS,TRIAL_MAX_ELAPSED_MS,
   isPackingFailureResponse,isCertifiedTrialResult
@@ -39,12 +40,14 @@ function safeEngine(text){
 
 function certify(result,kits){return isCertifiedTrialResult(result,kits)}
 
-async function startTest(base,mode,kits,onProgress,{maxWaitMs=TRIAL_MAX_ELAPSED_MS,incumbentPlacements=null}={}){
+async function startTest(base,mode,kits,onProgress,{maxWaitMs=TRIAL_MAX_ELAPSED_MS,incumbentPlacements=null,progressiveBudget=null}={}){
   const start=Date.now()
   const payload=buildIronNestPayload(kits,{optimizationMode:mode})
   if(Array.isArray(incumbentPlacements)&&incumbentPlacements.length){
     payload.incumbentPlacements=incumbentPlacements
-    payload.incrementalOnly=true
+    if(progressiveBudget!==null){
+      Object.assign(payload,{compareGrowthOnly:true,progressiveSearch:true,retryProfiles:true,balancedSelection:true,sectorSearch:true,diagonalSearch:true,targetComplete:kits.length,budgetSeconds:progressiveBudget})
+    }else payload.incrementalOnly=true
   }
   const resp=await fetch(base+'/ironnest/solve-start',{
     method:'POST',headers:{'Content-Type':'application/json'},
@@ -92,6 +95,7 @@ function Trial(){
   const [engine,setEngine]=useState(import.meta.env.VITE_IRONNEST_STAGING_URL||'')
   const [count,setCount]=useState(12),[selectionMode,setSelectionMode]=useState('variety'),[running,setRunning]=useState('')
   const [progress,setProgress]=useState(''),[results,setResults]=useState({})
+  const [budget,setBudget]=useState(60)
   useEffect(()=>{
     let live=true
     supabase.auth.getSession().then(({data,error})=>{
@@ -136,6 +140,7 @@ function Trial(){
     let base
     try{base=safeEngine(engine)}catch(error){setProgress(error.message);return}
     const requested=selected.length
+    const solveMode=mode==='progressive'?'fast':mode
     const startedAt=Date.now()
     setRunning(mode)
     setResults(old=>({...old,[mode]:null}))
@@ -151,7 +156,7 @@ function Trial(){
       const remainingMs=TRIAL_MAX_ELAPSED_MS-(Date.now()-startedAt)
       if(remainingMs<10000)throw new Error('Se agotó el tiempo máximo del ensayo.')
       setProgress(label+' · '+batch.length+' figuras completas; se conservará la mejor placa certificada…')
-      const r=await startTest(base,mode,batch,setProgress,{maxWaitMs:remainingMs,incumbentPlacements:incumbent?.placements||null})
+      const r=await startTest(base,solveMode,batch,setProgress,{maxWaitMs:remainingMs,incumbentPlacements:incumbent?.placements||null})
       const checked=certify(r,batch)
       if(!checked.ok)throw new Error(checked.error)
       const partMap=new Map(batch.flatMap(k=>k.parts.map(p=>[String(p.instanceId),p])))
@@ -173,7 +178,21 @@ function Trial(){
       // 10/20 baseline. First certify ten, THEN try to grow by complete kits.
       const initial=selected.slice(0,Math.min(requested,PROGRESSIVE_START_KITS))
       updateBest(await tryBatch(initial,'Base segura de '+initial.length))
-      while(shouldTryProgressiveGrowth({
+      if(mode==='progressive'&&best.count<requested){
+        const remainingMs=TRIAL_MAX_ELAPSED_MS-(Date.now()-startedAt)
+        const actualBudget=Math.min(budget,Math.floor((remainingMs-20000)/1000))
+        if(actualBudget>=5){
+          setProgress('Base certificada de '+best.count+' · explorando perfiles durante hasta '+actualBudget+' segundos…')
+          const response=await startTest(base,solveMode,selected,setProgress,{maxWaitMs:remainingMs,incumbentPlacements:best.placements,progressiveBudget:actualBudget})
+          const grown=readProgressiveTrial(response,selected,best.selectedKits)
+          notes.push(...grown.attempts,'Fin: '+grown.stopReason)
+          if(grown.batch.length>best.count){
+            const map=new Map(grown.batch.flatMap(k=>k.parts.map(p=>[String(p.instanceId),p])))
+            updateBest({...best,count:grown.batch.length,pieces:grown.placements.length,selectedKits:grown.batch,placements:grown.placements,gap:grown.gap,width:grown.width,density:grown.density,svgText:composeIndustrialSvg(grown.placements,map),jobId:response.jobId})
+          }
+        }else notes.push('Presupuesto restante insuficiente para la búsqueda progresiva.')
+      }
+      while(mode!=='progressive'&&shouldTryProgressiveGrowth({
         have:best.count,requested,elapsedMs:Date.now()-startedAt,
         budgetMs:TRIAL_MAX_ELAPSED_MS
       })){
@@ -232,7 +251,7 @@ function Trial(){
   return <main className="prueba-shell">
     <div className="prueba-banner">ENSAYO AISLADO — NO CORTAR — NO MODIFICA SUPABASE</div>
     <header className="prueba-head">
-      <div><p>Tu Vida En Tinta · Motor IronNest</p><h1>Comparador Rápido / Compacto</h1><span>Las dos estrategias reciben exactamente los mismos SVG y las mismas prioridades.</span></div>
+      <div><p>Tu Vida En Tinta · Motor IronNest</p><h1>Comparador Rápido / Compacto / Progresivo</h1><span>Las dos estrategias reciben exactamente los mismos SVG y las mismas prioridades.</span></div>
       <button className="ghost" onClick={()=>supabase.auth.signOut()}>Salir</button>
     </header>
     {loadError&&<p className="prueba-error">{loadError}</p>}
@@ -268,15 +287,21 @@ function Trial(){
         </label>
         <small>Si todavía no hay motor de prueba disponible, la generación queda bloqueada. Esta pantalla jamás utiliza el motor de producción.</small>
       </section>
+      <label>Presupuesto de búsqueda progresiva (después de certificar la base)
+        <select value={budget} disabled={!!running} onChange={e=>{setBudget(Number(e.target.value));setResults(old=>({...old,progressive:null}))}}>
+          {[30,60,90].map(n=><option key={n} value={n}>{n} segundos</option>)}
+        </select>
+      </label>
       <section className="prueba-actions">
         <button className="primary" disabled={!readyToRun} onClick={()=>run('fast')}>{running==='fast'?'Calculando Rápido…':'Probar Rápido'}</button>
         <button className="primary" disabled={!readyToRun} onClick={()=>run('compact')}>{running==='compact'?'Calculando Compacto…':'Probar Compacto'}</button>
+        <button className="primary" disabled={!readyToRun} onClick={()=>run('progressive')}>{running==='progressive'?'Calculando Progresivo…':'Probar Progresivo'}</button>
       </section>
       {progress&&<p className="prueba-note">{progress}</p>}
-      <div className="prueba-columns">{['fast','compact'].map(mode=>{
+      <div className="prueba-columns">{['fast','compact','progressive'].map(mode=>{
         const result=results[mode]
         return <article key={mode} className="prueba-result">
-          <h2>{mode==='fast'?'Rápido':'Compacto'}</h2>
+          <h2>{mode==='fast'?'Rápido':mode==='compact'?'Compacto':'Progresivo'}</h2>
           {result?<><h3>{result.status}</h3>{result.error?<p className="prueba-error">{result.error}</p>:<>
             <p><b>{result.count} figuras / {result.pieces} piezas</b> · {result.seconds} s</p>
             {result.count<result.requested&&<p className="prueba-error"><b>Pediste {result.requested}, se certificaron solamente {result.count}.</b> Las otras {result.requested-result.count} siguen pendientes. Esto NO es una placa de {result.requested} figuras. {result.deferredModels?.map(x=>x.figure+' ×'+x.qty).join(' · ')}</p>}
