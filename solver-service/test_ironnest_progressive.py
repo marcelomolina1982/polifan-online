@@ -54,4 +54,42 @@ class ProgressiveTests(unittest.TestCase):
                 progressive_growth(old+extra,seed,wall_seconds=bad,**opts)
         with self.assertRaises(ValueError):
             progressive_growth(old+extra,seed,target=31,**opts)
+    def test_budget_reserves_all_three_strategies(self):
+        old,seed,extras=fixture()
+        calls=[]
+        def direct(*a,**kw):
+            calls.append(('direct',kw['wall_seconds']))
+            return None,'no fit'
+        def sectors(*a,**kw):
+            calls.append(('sector',kw['wall_seconds']))
+            return None,'no fit'
+        def exchange(*a,**kw):
+            calls.append(('exchange',kw['wall_seconds']))
+            return None,'no fit'
+        with patch('ironnest_compare.try_extend_one_complete_kit',side_effect=direct), patch('ironnest_compare.try_sector_growth',side_effect=sectors), patch('ironnest_compare.try_exchange_one_for_two',side_effect=exchange):
+            result=compare_growth(old+extras,seed,validate=validate,width_mm=W,height_mm=H,gap_mm=G,sector=True,balanced=True,fair_budget=True,wall_seconds=10)
+        self.assertEqual([n for n,_ in calls][-2:],['sector','exchange'])
+        self.assertTrue(all(0<t<=4 for _,t in calls))
+        budget=result['strategyBudgetSeconds']
+        self.assertLessEqual(sum(budget.values()),10.001)
+        self.assertTrue(all(budget[x]>0 for x in ('direct','sector','exchange')))
+        self.assertEqual(result['best'],result['baseline'])
+
+    def test_progressive_reserves_diagonal(self):
+        old,seed,extras=fixture()
+        opts=dict(validate=validate,width_mm=W,height_mm=H,gap_mm=G)
+        base=compare_growth(old+extras,seed,wall_seconds=0,**opts)
+        calls=[]
+        def fake(*a,**kw):
+            if kw['wall_seconds']>0:
+                calls.append((kw['diagonal'],kw['wall_seconds'],kw['fair_budget']))
+            return base
+        with patch('ironnest_progressive.compare_growth',side_effect=fake):
+            result=progressive_growth(old+extras,seed,wall_seconds=10,**opts)
+        self.assertEqual([c[0] for c in calls],[False,True])
+        self.assertTrue(all(c[2] for c in calls))
+        self.assertGreater(calls[1][1],0)
+        self.assertLessEqual(sum(c[1] for c in calls),10.001)
+        self.assertEqual(result['best'],result['baseline'])
+
 if __name__=='__main__':unittest.main()
