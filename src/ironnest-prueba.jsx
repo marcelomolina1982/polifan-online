@@ -104,17 +104,20 @@ function Trial(){
   const candidate=useMemo(()=>{
     if(!db)return {all:[],missing:[]}
     const rows=pendingUnits(db,libraryIndex(db))
-    return {all:buildIndustrialKits(rows.units,120).kits.filter(k=>k.parts.length===2),missing:rows.missing}
+    return {all:rows.units.filter(unit=>Array.isArray(unit.components)&&unit.components.length===2),missing:rows.missing}
   },[db])
-  const selected=useMemo(()=>selectTrialKits(candidate.all,count,selectionMode),[candidate,count,selectionMode])
+  // Select from the COMPLETE queue first: a huge Mate Yuyero order must never
+  // hide later figure models behind the old 120-unit SVG parsing cap.
+  const selectedUnits=useMemo(()=>selectTrialKits(candidate.all,count,selectionMode),[candidate,count,selectionMode])
+  const selected=useMemo(()=>buildIndustrialKits(selectedUnits,selectedUnits.length).kits,[selectedUnits])
   const readyToRun=Boolean(session&&db&&selected.length===count&&!running)
   const summary=useMemo(()=>
     trialModelSummary(selected).map(({figure,qty})=>figure+' ×'+qty).join(' · ')
   ,[selected])
   const deferred=useMemo(()=>{
-    const selectedIds=new Set(selected.map(k=>String(k.kitId)))
-    return candidate.all.filter(k=>!selectedIds.has(String(k.kitId)))
-  },[candidate,selected])
+    const chosen=new Set(selectedUnits)
+    return candidate.all.filter(unit=>!chosen.has(unit))
+  },[candidate,selectedUnits])
   const deferredSummary=useMemo(()=>
     trialModelSummary(deferred).slice(0,6).map(({figure,qty})=>figure+' ×'+qty).join(' · ')
   ,[deferred])
@@ -200,7 +203,7 @@ function Trial(){
       </section>
       <p className="prueba-note">{selectionMode==='priority'
         ?'Prioridad: respeta el orden de entrega de las unidades pendientes. Un pedido grande de mates puede dominar la placa.'
-        :'Variedad: alterna modelos entre los pendientes para ensayar combinaciones distintas. Puede postergar unidades de pedidos prioritarios; NO es una orden de corte.'} Ninguna acción registra cortes ni descuenta stock.</p>
+        :'Variedad: alterna modelos de toda la cola pendiente, incluso si hay más de 120 unidades de un mismo modelo. Puede postergar unidades de pedidos prioritarios; NO es una orden de corte.'} Ninguna acción registra cortes ni descuenta stock.</p>
       <p className="prueba-selection"><b>Seleccionadas:</b> {summary||'No se encontraron figuras compatibles con base y tapa.'}</p>
       <p className="prueba-selection"><b>Pendientes fuera de esta prueba:</b> {deferred.length} figuras {deferredSummary?'· '+deferredSummary:''}</p>
       <section className="prueba-engine">
