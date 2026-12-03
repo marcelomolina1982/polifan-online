@@ -27,7 +27,7 @@ def _area(kit):
 
 def try_exchange_one_for_two(kits, seed_placements, *, validate,
                              width_mm=1230, height_mm=580, gap_mm=3.0,
-                             wall_seconds=15.0, max_attempts=6):
+                             wall_seconds=15.0, max_attempts=6, diagonal=False):
     """Return a fully certified N+1 layout and reason, or None and reason.
 
     Only replace a kit with two at least as urgent; never reduce distinct
@@ -73,7 +73,7 @@ def try_exchange_one_for_two(kits, seed_placements, *, validate,
             break
         base = [dict(p) for p in seed_placements if str(p['instanceId']) not in by_kit[str(victim['kitId'])]]
         first, second = sorted((a,b), key=_area, reverse=True)
-        opts = dict(validate=validate, width_mm=width_mm, height_mm=height_mm, gap_mm=gap_mm)
+        opts = dict(validate=validate, width_mm=width_mm, height_mm=height_mm, gap_mm=gap_mm, diagonal=diagonal)
         intermediate, _ = try_extend_one_complete_kit(kept+[first], base,
             wall_seconds=min(3.0, max(0, deadline-time.monotonic())), **opts)
         if intermediate is None or time.monotonic() >= deadline:
