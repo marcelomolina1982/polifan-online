@@ -8,7 +8,7 @@ export const TRIAL_MAX_ELAPSED_MS=270000
 export const TRIAL_FALLBACK_MIN_TIME_MS=35000
 
 export function selectTrialKits(kits,count,mode='priority'){
-  const source=Array.isArray(kits)?kits.filter(k=>Array.isArray(k?.parts)&&k.parts.length===2):[]
+  const source=Array.isArray(kits)?kits.filter(k=>Array.isArray(k?.parts)?k.parts.length===2:Array.isArray(k?.components)&&k.components.length===2):[]
   const limit=Math.max(0,Math.min(source.length,Math.trunc(Number(count)||0)))
   if(mode!=='variety')return source.slice(0,limit)
   const byFigure=new Map()
