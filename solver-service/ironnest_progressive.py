@@ -30,13 +30,16 @@ def progressive_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
         stage_start=time.monotonic()
         current=deepcopy(best)
         modes=[False,True] if diagonal else [False]
+        # Reserve diagonal rescue time instead of giving the first mode the whole stage.
+        stage_budget=min(24,remaining)
+        mode_caps=[stage_budget*.55,stage_budget*.45] if diagonal else [stage_budget]
         accepted=False
-        for use_diagonal in modes:
+        for use_diagonal,mode_cap in zip(modes,mode_caps):
             remaining=deadline-time.monotonic()
             if remaining<=0:break
             try:
                 result=compare_growth(kits,deepcopy(current['placements']),
-                    wall_seconds=min(12,remaining),rescue_only=True,
+                    wall_seconds=min(mode_cap,remaining),rescue_only=True,fair_budget=True,
                     diagonal=use_diagonal,sector=sector,**opts)
                 candidate=result['best']
                 # Re-certify candidate using original geometric validation.
@@ -62,7 +65,8 @@ def progressive_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
                 trace.append({'from':current['kitCount'],'to':best['kitCount'],
                               'diagonal':use_diagonal,'accepted':True,'strategy':best['strategy'],
                               'occupancyPct':best['occupancyPct'],
-                              'seconds':round(time.monotonic()-stage_start,3)})
+                              'seconds':round(time.monotonic()-stage_start,3),
+                              'strategyBudgetSeconds':result.get('strategyBudgetSeconds',{})})
                 accepted=True;break
             except Exception as exc:
                 # Invalid initial data is rejected above. Failed later attempts
