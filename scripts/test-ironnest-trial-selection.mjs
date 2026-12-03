@@ -25,6 +25,18 @@ assert.equal(variety[2].kitId,'cat-0')
 assert.equal(selectTrialKits(kits,15,'variety').length,15)
 assert.ok(TRIAL_COUNT_OPTIONS.includes(13)&&TRIAL_COUNT_OPTIONS.includes(14)&&TRIAL_COUNT_OPTIONS.includes(15))
 assert.equal(JSON.stringify(kits),before,'selection must never change source data')
+// The user may have more than 120 mate units queued before any other model.
+// Variety must operate on ALL raw pending units, not the first 120 parsed SVGs.
+const lots=[
+ ...Array.from({length:140},(_,i)=>({figure:'Mate Yuyero',components:[{role:'base'},{role:'tapa'}],unit:i})),
+ ...Array.from({length:5},(_,i)=>({figure:'Corazón',components:[{role:'base'},{role:'tapa'}],unit:i}))
+]
+const sampled=selectTrialKits(lots,15,'variety')
+assert.equal(sampled.length,15)
+assert.equal(sampled.filter(x=>x.figure==='Corazón').length,5)
+assert.equal(sampled.filter(x=>x.figure==='Mate Yuyero').length,10)
+assert.equal(lots.length,145,'Selection must not remove or write pending units')
+
 assert.equal(canFallbackToTwelve({requested:15,completed:0,remainingMs:70000,packingFailure:true}),true)
 assert.equal(canFallbackToTwelve({requested:12,completed:0,remainingMs:70000,packingFailure:true}),false)
 assert.equal(canFallbackToTwelve({requested:15,completed:0,remainingMs:10000,packingFailure:true}),false)
