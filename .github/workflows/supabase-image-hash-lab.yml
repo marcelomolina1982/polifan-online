@@ -39,3 +39,11 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d image_hash_lab -f docs/experiments/supabase-durable-write-postgres-test.sql
           test "$(psql -XAt -h 127.0.0.1 -U postgres -d image_hash_lab -c "SELECT to_regnamespace('write_lab') IS NULL")" = t
+      - name: Verify atomic section delta snapshots
+        env:
+          PGPASSWORD: synthetic-test-only
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d image_hash_lab -f docs/experiments/supabase-section-delta-postgres-test.sql
+          test "$(psql -XAt -h 127.0.0.1 -U postgres -d image_hash_lab -c "SELECT to_regnamespace('sync_lab') IS NULL")" = t
+      - name: Verify session-scoped section reader
+        run: node docs/experiments/supabase-section-delta-reader-test.mjs
