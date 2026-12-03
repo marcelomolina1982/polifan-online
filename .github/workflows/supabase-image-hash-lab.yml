@@ -31,3 +31,5 @@ jobs:
           test "$(psql -XAt -h 127.0.0.1 -U postgres -d image_hash_lab -c "SELECT to_regnamespace('cache_lab') IS NULL")" = t
       - name: Verify cache response policy
         run: node docs/experiments/supabase-image-cache-policy.mjs
+      - name: Verify HTTP image response and concurrent replacement
+        run: node docs/experiments/supabase-image-http-test.mjs
