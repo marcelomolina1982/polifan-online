@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import {
+  selectTrialKits,trialModelSummary,TRIAL_COUNT_OPTIONS,
+  canFallbackToTwelve,isPackingFailureResponse,isCertifiedTrialResult
+} from '../src/lib/ironnestTrialSelection.js'
+
+const kits=[
+ ...Array.from({length:16},(_,i)=>({kitId:'mate-'+i,figure:'Mate Yuyero',priority:i,parts:[{instanceId:'mate-'+i+'-p0'},{instanceId:'mate-'+i+'-p1'}]})),
+ ...Array.from({length:4},(_,i)=>({kitId:'heart-'+i,figure:'Corazón',priority:16+i,parts:[{instanceId:'heart-'+i+'-p0'},{instanceId:'heart-'+i+'-p1'}]})),
+ ...Array.from({length:3},(_,i)=>({kitId:'cat-'+i,figure:'Gato',priority:20+i,parts:[{instanceId:'cat-'+i+'-p0'},{instanceId:'cat-'+i+'-p1'}]}))
+]
+const before=JSON.stringify(kits)
+const priority=selectTrialKits(kits,12,'priority')
+assert.equal(priority.length,12)
+assert.equal(trialModelSummary(priority).length,1)
+const variety=selectTrialKits(kits,12,'variety')
+assert.equal(variety.length,12)
+assert.deepEqual(trialModelSummary(variety),[
+  {figure:'Mate Yuyero',qty:5},{figure:'Corazón',qty:4},{figure:'Gato',qty:3}
+])
+assert.equal(new Set(variety.map(x=>x.kitId)).size,12)
+assert.equal(variety[0].kitId,'mate-0')
+assert.equal(variety[1].kitId,'heart-0')
+assert.equal(variety[2].kitId,'cat-0')
+assert.equal(selectTrialKits(kits,15,'variety').length,15)
+assert.ok(TRIAL_COUNT_OPTIONS.includes(13)&&TRIAL_COUNT_OPTIONS.includes(14)&&TRIAL_COUNT_OPTIONS.includes(15))
+assert.equal(JSON.stringify(kits),before,'selection must never change source data')
+assert.equal(canFallbackToTwelve({requested:15,completed:0,remainingMs:70000,packingFailure:true}),true)
+assert.equal(canFallbackToTwelve({requested:12,completed:0,remainingMs:70000,packingFailure:true}),false)
+assert.equal(canFallbackToTwelve({requested:15,completed:0,remainingMs:10000,packingFailure:true}),false)
+assert.equal(canFallbackToTwelve({requested:15,completed:0,remainingMs:70000,packingFailure:false}),false)
+assert.equal(isPackingFailureResponse(422,{result:{error:'IronNest acomodo 28 piezas, pero faltaron 2.'}}),true)
+assert.equal(isPackingFailureResponse(422,{result:{error:'SVG no válido'}}),false)
+assert.equal(isPackingFailureResponse(503,{error:'Servicio no disponible'}),false)
+const two=kits.slice(0,2)
+const placements=two.flatMap(k=>k.parts.map(p=>({kitId:k.kitId,instanceId:p.instanceId})))
+const result={ok:true,placements,layoutValidation:{ok:true,minimumMeasuredGapMm:4.277,gapViolations:[],outsidePlate:[]}}
+assert.equal(isCertifiedTrialResult(result,two).ok,true)
+assert.equal(isCertifiedTrialResult({...result,placements:placements.slice(1)},two).ok,false)
+assert.equal(isCertifiedTrialResult({...result,layoutValidation:{...result.layoutValidation,minimumMeasuredGapMm:2.99}},two).ok,false)
+assert.equal(isCertifiedTrialResult({...result,layoutValidation:{...result.layoutValidation,gapViolations:[{gapMm:1.1}]}},two).ok,false)
+assert.equal(isCertifiedTrialResult({...result,placements:[placements[0],placements[0],...placements.slice(2)]},two).ok,false)
+console.log('OK: deterministic variety, same original kits, 15 -> 12 safe fallback, strict complete-kit certificate')
