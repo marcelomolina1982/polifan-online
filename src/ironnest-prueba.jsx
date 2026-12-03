@@ -7,8 +7,12 @@ import {libraryIndex,pendingUnits,buildIndustrialKits,composeIndustrialSvg} from
 import {buildIronNestPayload} from './lib/ironnestLab'
 import {
   selectTrialKits,trialModelSummary,TRIAL_COUNT_OPTIONS,TRIAL_MAX_ELAPSED_MS,
-  canFallbackToTwelve,isPackingFailureResponse,isCertifiedTrialResult
+  isPackingFailureResponse,isCertifiedTrialResult
 } from './lib/ironnestTrialSelection'
+import {
+  PROGRESSIVE_START_KITS,PROGRESSIVE_RESERVE_MS,orderedGrowthCandidates,
+  deferredTrialKits,shouldTryProgressiveGrowth,isBetterCertifiedTrial
+} from './lib/ironnestTrialProgression'
 import './styles.css'
 import './ironnest-prueba.css'
 
@@ -130,20 +134,29 @@ function Trial(){
     const startedAt=Date.now()
     setRunning(mode)
     setResults(old=>({...old,[mode]:null}))
-    setProgress('Preparando '+requested+' figuras completas, sin registrar cortes…')
-    const tryBatch=async (batch,label)=>{
+    const notes=[]
+    let best=null
+    const updateBest=result=>{
+      if(isBetterCertifiedTrial(result,best)){
+        best=result
+        setResults(old=>({...old,[mode]:best}))
+      }
+    }
+    const tryBatch=async(batch,label)=>{
       const remainingMs=TRIAL_MAX_ELAPSED_MS-(Date.now()-startedAt)
       if(remainingMs<10000)throw new Error('Se agotó el tiempo máximo del ensayo.')
-      setProgress(label+' · '+batch.length+' figuras completas…')
+      setProgress(label+' · '+batch.length+' figuras completas; se conservará la mejor placa certificada…')
       const r=await startTest(base,mode,batch,setProgress,{maxWaitMs:remainingMs})
       const checked=certify(r,batch)
       if(!checked.ok)throw new Error(checked.error)
       const partMap=new Map(batch.flatMap(k=>k.parts.map(p=>[String(p.instanceId),p])))
       const svgText=composeIndustrialSvg(r.placements,partMap)
       return {
-        status:batch.length===requested?'CERTIFICADO EN ENSAYO':'RESCATE CERTIFICADO EN ENSAYO',
+        status:batch.length===requested?'CERTIFICADO EN ENSAYO':'MEJOR PLACA CERTIFICADA EN ENSAYO',
+        certificateOk:true,
         requested,count:batch.length,pieces:r.placements.length,
-        deferredModels:trialModelSummary(selected.slice(batch.length)),
+        selectedKits:batch,
+        deferredModels:trialModelSummary(deferredTrialKits(selected,batch)),
         gap:checked.gap,width:Number(r.usedWidthMm)||0,
         density:Number(r.geometricOccupancyPct)||0,
         seconds:Number(((Date.now()-startedAt)/1000).toFixed(1)),
@@ -151,27 +164,61 @@ function Trial(){
       }
     }
     try{
-      let result
-      try{
-        result=await tryBatch(selected,'Intento principal')
-      }catch(error){
-        const remainingMs=TRIAL_MAX_ELAPSED_MS-(Date.now()-startedAt)
-        if(!canFallbackToTwelve({requested,completed:0,remainingMs,packingFailure:error.packingFailure===true}))throw error
-        setProgress('No entraron las '+requested+' figuras completas. Intentando rescatar 12 sin alterar la selección…')
-        try{
-          result=await tryBatch(selected.slice(0,12),'Rescate de 12')
-          result.firstFailure=error.message
-        }catch(fallbackError){
-          throw new Error(requested+' figuras: '+error.message+' · Rescate de 12: '+fallbackError.message)
+      // A failed giant 15/30-part NFP search must not erase the known feasible
+      // 10/20 baseline. First certify ten, THEN try to grow by complete kits.
+      const initial=selected.slice(0,Math.min(requested,PROGRESSIVE_START_KITS))
+      updateBest(await tryBatch(initial,'Base segura de '+initial.length))
+      while(shouldTryProgressiveGrowth({
+        have:best.count,requested,elapsedMs:Date.now()-startedAt,
+        budgetMs:TRIAL_MAX_ELAPSED_MS
+      })){
+        const candidates=orderedGrowthCandidates(selected,best.selectedKits,selectionMode)
+        let improved=false
+        for(const extra of candidates){
+          const remaining=TRIAL_MAX_ELAPSED_MS-(Date.now()-startedAt)
+          // On the free staging CPU, two failed NFP searches may take 130s.
+          // Never launch one when it could consume the entire remaining
+          // budget, obscuring an already certified plate.
+          if(remaining<PROGRESSIVE_RESERVE_MS+25000)break
+          try{
+            const grown=await tryBatch([...best.selectedKits,extra],
+              'Agregando '+String(extra.figure||'una figura')+' a '+(best.count+1))
+            if(isBetterCertifiedTrial(grown,best)){
+              updateBest(grown)
+              improved=true
+              notes.push('Entró '+String(extra.figure||'una figura')+'; ahora '+best.count+' completas.')
+              break
+            }
+          }catch(error){
+            notes.push('No se pudo agregar '+String(extra.figure||'figura')+': '+error.message)
+            setProgress('Conservamos '+best.count+' completas. '+String(extra.figure||'Figura')+' no obtuvo una placa certificada; tiempo restante '+Math.max(0,Math.round((TRIAL_MAX_ELAPSED_MS-(Date.now()-startedAt))/1000))+' s.')
+            // Unavailable network/server errors must not provoke extra calls.
+            if(!error.packingFailure)break
+          }
         }
+        if(!improved)break
       }
-      setResults(old=>({...old,[mode]:result}))
-      setProgress(result.count===requested
-        ?'Prueba '+mode+' terminada: '+requested+' figuras completas, sin registrar cortes.'
-        :'Se solicitaron '+requested+' figuras, pero solo quedaron certificadas '+result.count+'. '+(requested-result.count)+' pendientes; no se registró ningún corte.')
+      const deferredKits=deferredTrialKits(selected,best.selectedKits)
+      const final={...best,
+        status:best.count===requested?'CERTIFICADO EN ENSAYO':'MEJOR PLACA CERTIFICADA EN ENSAYO',
+        seconds:Number(((Date.now()-startedAt)/1000).toFixed(1)),
+        deferredModels:trialModelSummary(deferredKits),
+        attempts:notes.slice(-5)}
+      setResults(old=>({...old,[mode]:final}))
+      setProgress(best.count===requested
+        ?'¡Se certificaron las '+requested+' figuras completas!'
+        :'Se solicitaron '+requested+' figuras y quedaron certificadas '+best.count+'. Las otras '+deferredKits.length+' siguen pendientes. No se registró ningún corte.')
     }catch(error){
-      setResults(old=>({...old,[mode]:{status:'NO CERTIFICADO',requested,error:error.message,mode}}))
-      setProgress('No se encontró una placa completa y certificada con este lote. Probá Variedad o una cantidad menor; producción sin cambios.')
+      // No partial/non-certified candidate is ever shown as successful.
+      if(best){
+        const deferredKits=deferredTrialKits(selected,best.selectedKits)
+        setResults(old=>({...old,[mode]:{...best,status:'MEJOR PLACA CERTIFICADA EN ENSAYO',
+          deferredModels:trialModelSummary(deferredKits),attempts:notes.slice(-5)}}))
+        setProgress('Se conserva la placa certificada de '+best.count+' figuras. No se registró ningún corte.')
+      }else{
+        setResults(old=>({...old,[mode]:{status:'NO CERTIFICADO',requested,error:error.message,mode}}))
+        setProgress('No se obtuvo una base certificada; no se registró ningún corte.')
+      }
     }finally{setRunning('')}
   }
 
@@ -204,6 +251,7 @@ function Trial(){
       <p className="prueba-note">{selectionMode==='priority'
         ?'Prioridad: respeta el orden de entrega de las unidades pendientes. Un pedido grande de mates puede dominar la placa.'
         :'Variedad: alterna modelos de toda la cola pendiente, incluso si hay más de 120 unidades de un mismo modelo. Puede postergar unidades de pedidos prioritarios; NO es una orden de corte.'} Ninguna acción registra cortes ni descuenta stock.</p>
+      <p className="prueba-note">Para 11 o más figuras, el ensayo certifica primero 10 y luego intenta agregar figuras completas sin perder la última placa válida. Si queda en 10, <b>no significa que las demás entraron</b>. Cada intento sigue limitado en tiempo.</p>
       <p className="prueba-selection"><b>Seleccionadas:</b> {summary||'No se encontraron figuras compatibles con base y tapa.'}</p>
       <p className="prueba-selection"><b>Pendientes fuera de esta prueba:</b> {deferred.length} figuras {deferredSummary?'· '+deferredSummary:''}</p>
       <section className="prueba-engine">
@@ -225,6 +273,7 @@ function Trial(){
             <p><b>{result.count} figuras / {result.pieces} piezas</b> · {result.seconds} s</p>
             {result.count<result.requested&&<p className="prueba-error"><b>Pediste {result.requested}, se certificaron solamente {result.count}.</b> Las otras {result.requested-result.count} siguen pendientes. Esto NO es una placa de {result.requested} figuras. {result.deferredModels?.map(x=>x.figure+' ×'+x.qty).join(' · ')}</p>}
             <p>Gap {result.gap.toFixed(3)} mm · ancho {result.width.toFixed(1)} mm · ocupación {result.density.toFixed(1)}%</p>
+            {result.attempts?.length>0&&<p className="prueba-note"><b>Intentos:</b> {result.attempts.join(' · ')}</p>}
             <LocalPreview svgText={result.svgText} mode={mode}/>
           </>}</>:<p>Este modo todavía no se probó.</p>}
         </article>
