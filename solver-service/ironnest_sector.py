@@ -4,6 +4,7 @@ from itertools import combinations
 from math import hypot
 import time
 from ironnest_incremental import try_extend_one_complete_kit
+from ironnest_profiles import order_extras, order_groups
 
 
 def _id(k):
@@ -19,7 +20,7 @@ def _area(k):
 
 
 def try_sector_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
-                      diagonal=False, wall_seconds=15, max_attempts=8):
+                      diagonal=False, wall_seconds=15, max_attempts=8, profile='default'):
     """Move at most two nearby old kits; return only a fully checked N+1."""
     deadline=time.monotonic()+max(0,wall_seconds)
     if not isinstance(seed,list) or not 2<=len(kits)<=30:
@@ -40,6 +41,7 @@ def try_sector_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
     counts=Counter(_model(k) for k in old)
     extras=[k for k in kits if k not in old and counts[_model(k)]<max(counts.values())]
     extras.sort(key=lambda k:(counts[_model(k)],k['priority'],-_area(k)))
+    if profile!='default':extras=order_extras(extras,counts,profile)
     if not extras:return None,'No hay figuras adicionales compatibles con variedad'
     centers={}
     for k in old:
@@ -58,7 +60,7 @@ def try_sector_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
         if i<len(pairs) and len(old)>2:groups.append(pairs[i])
     opts=dict(validate=validate,width_mm=width_mm,height_mm=height_mm,gap_mm=gap_mm,diagonal=diagonal)
     attempted=0
-    for group in groups:
+    for group in order_groups(groups,profile):
         for extra in extras[:3]:
             if attempted>=max_attempts or time.monotonic()>=deadline:
                 return None,'Presupuesto de redistribución agotado'
@@ -67,7 +69,8 @@ def try_sector_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
             remaining=[k for k in old if k not in group]
             poses=[dict(p) for p in seed if str(p['instanceId']) not in removed]
             # Larger pieces first usually prevents small shapes blocking large gaps.
-            order=sorted([extra,*group],key=lambda k:-_area(k))
+            order=sorted([extra,*group],key=lambda k:_area(k) if profile=='small_first' else -_area(k))
+            if profile=='alternate':order=list(reversed(order))
             for k in order:
                 budget=min(3.0,deadline-time.monotonic())
                 if budget<=0:break
