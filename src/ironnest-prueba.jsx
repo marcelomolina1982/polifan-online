@@ -39,11 +39,16 @@ function safeEngine(text){
 
 function certify(result,kits){return isCertifiedTrialResult(result,kits)}
 
-async function startTest(base,mode,kits,onProgress,{maxWaitMs=TRIAL_MAX_ELAPSED_MS}={}){
+async function startTest(base,mode,kits,onProgress,{maxWaitMs=TRIAL_MAX_ELAPSED_MS,incumbentPlacements=null}={}){
   const start=Date.now()
+  const payload=buildIronNestPayload(kits,{optimizationMode:mode})
+  if(Array.isArray(incumbentPlacements)&&incumbentPlacements.length){
+    payload.incumbentPlacements=incumbentPlacements
+    payload.incrementalOnly=true
+  }
   const resp=await fetch(base+'/ironnest/solve-start',{
     method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(buildIronNestPayload(kits,{optimizationMode:mode}))
+    body:JSON.stringify(payload)
   })
   const started=await resp.json()
   if(resp.status!==202||!started.ok||!started.jobId){
@@ -142,11 +147,11 @@ function Trial(){
         setResults(old=>({...old,[mode]:best}))
       }
     }
-    const tryBatch=async(batch,label)=>{
+    const tryBatch=async(batch,label,incumbent=null)=>{
       const remainingMs=TRIAL_MAX_ELAPSED_MS-(Date.now()-startedAt)
       if(remainingMs<10000)throw new Error('Se agotó el tiempo máximo del ensayo.')
       setProgress(label+' · '+batch.length+' figuras completas; se conservará la mejor placa certificada…')
-      const r=await startTest(base,mode,batch,setProgress,{maxWaitMs:remainingMs})
+      const r=await startTest(base,mode,batch,setProgress,{maxWaitMs:remainingMs,incumbentPlacements:incumbent?.placements||null})
       const checked=certify(r,batch)
       if(!checked.ok)throw new Error(checked.error)
       const partMap=new Map(batch.flatMap(k=>k.parts.map(p=>[String(p.instanceId),p])))
@@ -155,7 +160,7 @@ function Trial(){
         status:batch.length===requested?'CERTIFICADO EN ENSAYO':'MEJOR PLACA CERTIFICADA EN ENSAYO',
         certificateOk:true,
         requested,count:batch.length,pieces:r.placements.length,
-        selectedKits:batch,
+        selectedKits:batch,placements:r.placements,
         deferredModels:trialModelSummary(deferredTrialKits(selected,batch)),
         gap:checked.gap,width:Number(r.usedWidthMm)||0,
         density:Number(r.geometricOccupancyPct)||0,
@@ -179,10 +184,10 @@ function Trial(){
           // On the free staging CPU, two failed NFP searches may take 130s.
           // Never launch one when it could consume the entire remaining
           // budget, obscuring an already certified plate.
-          if(remaining<PROGRESSIVE_RESERVE_MS+130000)break
+          if(remaining<PROGRESSIVE_RESERVE_MS+25000)break
           try{
             const grown=await tryBatch([...best.selectedKits,extra],
-              'Agregando '+String(extra.figure||'una figura')+' a '+(best.count+1))
+              'Buscando lugar para '+String(extra.figure||'una figura')+' como figura '+(best.count+1),best)
             if(isBetterCertifiedTrial(grown,best)){
               updateBest(grown)
               improved=true
