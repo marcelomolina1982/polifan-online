@@ -9,7 +9,7 @@
 .prueba-head{display:flex;justify-content:space-between;align-items:center;gap:22px;border-bottom:1px solid #dde3eb;padding:25px 0}
 .prueba-head p{font-size:.9rem;color:#536073;font-weight:600;margin:0}
 .prueba-head span{color:#4d5d73}
-.prueba-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:22px 0}
+.prueba-controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:22px 0}
 .prueba-controls>div,.prueba-controls>label,.prueba-engine,.prueba-result{background:#fff;border:1px solid #dce3ec;border-radius:12px;padding:18px}
 .prueba-controls strong{font-size:1.9rem;display:block}
 .prueba-shell label{display:flex;flex-direction:column;gap:9px;font-size:.92rem;font-weight:700}
