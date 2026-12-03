@@ -427,6 +427,29 @@ def _compact_retry_settings(has_certified_incumbent):
 
 
 def _execute_industrial(payload,job_id):
+    # Only the explicit comparison flag activates the isolated experiment.
+    if payload.get('compareGrowthOnly') is True:
+        try:
+            from ironnest_compare import compare_growth
+            from math import isfinite
+            raw=payload.get('kits') or []
+            if not 2<=len(raw)<=30:
+                raise ValueError('Comparador: se requieren entre 2 y 30 kits')
+            dense=_industrial_kits(payload,detailed=True)
+            for parsed,original in zip(dense,raw):
+                priority=original.get('priority')
+                if isinstance(priority,bool) or priority is None or not isfinite(float(priority)):
+                    raise ValueError('Comparador: prioridad numérica explícita requerida')
+                if not original.get('figure') or not original.get('kitId'):
+                    raise ValueError('Comparador: modelo e identificador requeridos')
+                parsed['priority']=float(priority)
+            result=compare_growth(dense,payload.get('incumbentPlacements'),
+                validate=br._validate_layout,width_mm=br.PLATE_WIDTH_MM,
+                height_mm=br.PLATE_HEIGHT_MM,gap_mm=br.ABSOLUTE_MIN_GAP_MM)
+            print(f'IRON_GROWTH_COMPARE job={job_id} baseline={result["baseline"]["kitCount"]} best={result["best"]["kitCount"]}',flush=True)
+            return result,200
+        except (ValueError,TypeError,KeyError) as exc:
+            return {'ok':False,'benchmarkOnly':True,'error':str(exc)},422
     kits=_industrial_kits(payload)
     mode=str(payload.get('optimizationMode') or 'fast')
     if mode not in ('fast','compact'):
