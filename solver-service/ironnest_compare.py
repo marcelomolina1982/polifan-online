@@ -12,7 +12,7 @@ def _model(k):
     return str(k['figure']).strip().casefold()
 
 
-def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm):
+def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False):
     start = time.monotonic()
     by_id = {str(k['kitId']): k for k in kits}
     part_ids = [str(p['instanceId']) for k in kits for p in k['parts']]
@@ -81,14 +81,14 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm):
         if remaining <= 0:
             break
         result, _ = try_extend_one_complete_kit(old+[extra], seed, validate=certify,
-             width_mm=width_mm, height_mm=height_mm, gap_mm=gap_mm, wall_seconds=min(3, remaining))
+             width_mm=width_mm, height_mm=height_mm, gap_mm=gap_mm, wall_seconds=min(3, remaining), diagonal=diagonal)
         if result is not None:
             direct = metrics(old+[extra], result, 'direct')
             break
     direct_elapsed = time.monotonic()-direct_start
     exchange_start = time.monotonic()
     result, reason = try_exchange_one_for_two(kits, seed, validate=certify, width_mm=width_mm,
-         height_mm=height_mm, gap_mm=gap_mm, wall_seconds=15, max_attempts=6)
+         height_mm=height_mm, gap_mm=gap_mm, wall_seconds=15, max_attempts=6, diagonal=diagonal)
     exchange = None
     if result is not None:
         result_ids = {str(p['instanceId']) for p in result}
@@ -98,7 +98,7 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm):
         exchange = metrics(selected, result, 'exchange')
     candidates = [x for x in (direct, exchange) if x is not None]
     best = max(candidates, key=lambda x: (x['kitCount'],x['distinctModels'],-x['maxModelRepeat'],x['occupancyPct'], x['strategy']=='direct'), default=baseline)
-    return {'ok':True, 'benchmarkOnly':True, 'improved':best is not baseline,
+    return {'ok':True, 'benchmarkOnly':True, 'diagonalSearch':bool(diagonal), 'improved':best is not baseline,
             'baseline':baseline, 'direct':direct, 'exchange':exchange, 'best':best,
             'exchangeReason':reason, 'directSeconds':round(direct_elapsed,3),
             'exchangeSeconds':round(time.monotonic()-exchange_start,3),
