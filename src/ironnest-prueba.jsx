@@ -5,11 +5,15 @@ import Login from './pages/Login'
 import {loadV2Sections} from './lib/v2Data'
 import {libraryIndex,pendingUnits,buildIndustrialKits,composeIndustrialSvg} from './pages/MotorDefinitivo'
 import {buildIronNestPayload} from './lib/ironnestLab'
+import {
+  selectTrialKits,trialModelSummary,TRIAL_COUNT_OPTIONS,TRIAL_MAX_ELAPSED_MS,
+  canFallbackToTwelve,isPackingFailureResponse,isCertifiedTrialResult
+} from './lib/ironnestTrialSelection'
 import './styles.css'
 import './ironnest-prueba.css'
 
 const NEEDED=['orders','movements','stockMin','figures','cutBatches','svgLibrary']
-const MAX_SECONDS=270
+const MAX_SECONDS=TRIAL_MAX_ELAPSED_MS/1000
 const STAGING_HOST='polifan-motor-1230-bench-v2.onrender.com'
 
 function safeEngine(text){
@@ -29,47 +33,31 @@ function safeEngine(text){
   return url.origin
 }
 
-function certify(result,kits){
-  const required=new Map()
-  for(const kit of kits){
-    if(!Array.isArray(kit.parts)||kit.parts.length!==2)return {ok:false,error:'Se requiere base y tapa completas en cada figura.'}
-    for(const part of kit.parts){
-      if(required.has(part.instanceId))return {ok:false,error:'Hay identificadores de piezas repetidos.'}
-      required.set(part.instanceId,String(kit.kitId))
-    }
-  }
-  const pieces=result?.placements||[],ids=new Set()
-  if(result?.ok!==true||result?.layoutValidation?.ok!==true||pieces.length!==required.size){
-    return {ok:false,error:'El motor no certificó todas las piezas.'}
-  }
-  for(const p of pieces){
-    const id=String(p.instanceId||'')
-    if(ids.has(id)||required.get(id)!==String(p.kitId||''))return {ok:false,error:'Una pieza está ausente, repetida o pertenece a otra figura.'}
-    ids.add(id)
-  }
-  const c=result.layoutValidation
-  const gap=Number(c.minimumMeasuredGapMm)
-  const conflicts=Number(c.conflicts??c.collisionCount??0)
-  const outside=(c.outsidePlate||[]).length+(c.strictOutsidePlate||[]).length
-  if(!Number.isFinite(gap)||gap<3||conflicts!==0||outside!==0)return {ok:false,error:'El resultado no cumple los 3 mm, las colisiones o los límites de la placa.'}
-  return {ok:true,gap,conflicts,outside}
-}
+function certify(result,kits){return isCertifiedTrialResult(result,kits)}
 
-async function startTest(base,mode,kits,onProgress){
+async function startTest(base,mode,kits,onProgress,{maxWaitMs=TRIAL_MAX_ELAPSED_MS}={}){
   const start=Date.now()
   const resp=await fetch(base+'/ironnest/solve-start',{
     method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(buildIronNestPayload(kits,{optimizationMode:mode}))
   })
   const started=await resp.json()
-  if(resp.status!==202||!started.ok||!started.jobId)throw new Error(started.error||'No se pudo iniciar el cálculo.')
-  while((Date.now()-start)/1000<MAX_SECONDS){
+  if(resp.status!==202||!started.ok||!started.jobId){
+    const error=new Error(started.error||'No se pudo iniciar el cálculo.')
+    error.packingFailure=isPackingFailureResponse(resp.status,started)
+    throw error
+  }
+  while(Date.now()-start<maxWaitMs){
     await new Promise(resolve=>setTimeout(resolve,2000))
     const statusResp=await fetch(base+'/ironnest/solve-status?id='+encodeURIComponent(started.jobId))
     const status=await statusResp.json()
     onProgress('Trabajo '+started.jobId+' · '+(status.status||'calculando')+' · '+Math.round((Date.now()-start)/1000)+' s')
     if(statusResp.status===202)continue
-    if(!status.ok||!status.result?.ok)throw new Error(status.result?.error||status.error||'No se obtuvo una placa completa.')
+    if(!status.ok||!status.result?.ok){
+      const error=new Error(status.result?.error||status.error||'No se obtuvo una placa completa.')
+      error.packingFailure=isPackingFailureResponse(statusResp.status,status)
+      throw error
+    }
     return {...status.result,jobId:started.jobId,elapsedWallSeconds:Math.round((Date.now()-start)/1000)}
   }
   throw new Error('El cálculo de ensayo superó el tiempo permitido. No se registró ningún corte.')
@@ -93,7 +81,7 @@ function Trial(){
   const [session,setSession]=useState(null),[ready,setReady]=useState(false)
   const [db,setDb]=useState(null),[loadError,setLoadError]=useState('')
   const [engine,setEngine]=useState(import.meta.env.VITE_IRONNEST_STAGING_URL||'')
-  const [count,setCount]=useState(16),[running,setRunning]=useState('')
+  const [count,setCount]=useState(12),[selectionMode,setSelectionMode]=useState('variety'),[running,setRunning]=useState('')
   const [progress,setProgress]=useState(''),[results,setResults]=useState({})
   useEffect(()=>{
     let live=true
@@ -118,36 +106,69 @@ function Trial(){
     const rows=pendingUnits(db,libraryIndex(db))
     return {all:buildIndustrialKits(rows.units,120).kits.filter(k=>k.parts.length===2),missing:rows.missing}
   },[db])
-  const selected=useMemo(()=>candidate.all.slice(0,count),[candidate,count])
+  const selected=useMemo(()=>selectTrialKits(candidate.all,count,selectionMode),[candidate,count,selectionMode])
   const readyToRun=Boolean(session&&db&&selected.length===count&&!running)
-  const summary=useMemo(()=>{
-    const groups=new Map()
-    for(const k of selected)groups.set(k.figure,(groups.get(k.figure)||0)+1)
-    return [...groups.entries()].map(([name,n])=>name+' ×'+n).join(' · ')
-  },[selected])
+  const summary=useMemo(()=>
+    trialModelSummary(selected).map(({figure,qty})=>figure+' ×'+qty).join(' · ')
+  ,[selected])
+  const deferred=useMemo(()=>{
+    const selectedIds=new Set(selected.map(k=>String(k.kitId)))
+    return candidate.all.filter(k=>!selectedIds.has(String(k.kitId)))
+  },[candidate,selected])
+  const deferredSummary=useMemo(()=>
+    trialModelSummary(deferred).slice(0,6).map(({figure,qty})=>figure+' ×'+qty).join(' · ')
+  ,[deferred])
 
   async function run(mode){
     if(!readyToRun)return
     let base
     try{base=safeEngine(engine)}catch(error){setProgress(error.message);return}
-    setRunning(mode);setProgress('Preparando '+count+' figuras completas, sin registrar cortes…')
-    try{
-      const r=await startTest(base,mode,selected,setProgress)
-      const checked=certify(r,selected)
+    const requested=selected.length
+    const startedAt=Date.now()
+    setRunning(mode)
+    setResults(old=>({...old,[mode]:null}))
+    setProgress('Preparando '+requested+' figuras completas, sin registrar cortes…')
+    const tryBatch=async (batch,label)=>{
+      const remainingMs=TRIAL_MAX_ELAPSED_MS-(Date.now()-startedAt)
+      if(remainingMs<10000)throw new Error('Se agotó el tiempo máximo del ensayo.')
+      setProgress(label+' · '+batch.length+' figuras completas…')
+      const r=await startTest(base,mode,batch,setProgress,{maxWaitMs:remainingMs})
+      const checked=certify(r,batch)
       if(!checked.ok)throw new Error(checked.error)
-      const partMap=new Map(selected.flatMap(k=>k.parts.map(p=>[String(p.instanceId),p])))
+      const partMap=new Map(batch.flatMap(k=>k.parts.map(p=>[String(p.instanceId),p])))
       const svgText=composeIndustrialSvg(r.placements,partMap)
-      setResults(old=>({...old,[mode]:{
-        status:'CERTIFICADO EN ENSAYO',count:selected.length,pieces:r.placements.length,
+      return {
+        status:batch.length===requested?'CERTIFICADO EN ENSAYO':'RESCATE CERTIFICADO EN ENSAYO',
+        requested,count:batch.length,pieces:r.placements.length,
+        deferredModels:trialModelSummary(selected.slice(batch.length)),
         gap:checked.gap,width:Number(r.usedWidthMm)||0,
         density:Number(r.geometricOccupancyPct)||0,
-        seconds:r.elapsedWallSeconds,mode,
-        svgText,jobId:r.jobId
-      }}))
-      setProgress('Prueba '+mode+' terminada: '+selected.length+' figuras completas, sin registrar cortes.')
+        seconds:Number(((Date.now()-startedAt)/1000).toFixed(1)),
+        mode,svgText,jobId:r.jobId
+      }
+    }
+    try{
+      let result
+      try{
+        result=await tryBatch(selected,'Intento principal')
+      }catch(error){
+        const remainingMs=TRIAL_MAX_ELAPSED_MS-(Date.now()-startedAt)
+        if(!canFallbackToTwelve({requested,completed:0,remainingMs,packingFailure:error.packingFailure===true}))throw error
+        setProgress('No entraron las '+requested+' figuras completas. Intentando rescatar 12 sin alterar la selección…')
+        try{
+          result=await tryBatch(selected.slice(0,12),'Rescate de 12')
+          result.firstFailure=error.message
+        }catch(fallbackError){
+          throw new Error(requested+' figuras: '+error.message+' · Rescate de 12: '+fallbackError.message)
+        }
+      }
+      setResults(old=>({...old,[mode]:result}))
+      setProgress(result.count===requested
+        ?'Prueba '+mode+' terminada: '+requested+' figuras completas, sin registrar cortes.'
+        :'Se solicitaron '+requested+' figuras, pero solo quedaron certificadas '+result.count+'. '+(requested-result.count)+' pendientes; no se registró ningún corte.')
     }catch(error){
-      setResults(old=>({...old,[mode]:{status:'NO CERTIFICADO',error:error.message,mode}}))
-      setProgress('El cálculo no generó una placa válida. No se modificó producción.')
+      setResults(old=>({...old,[mode]:{status:'NO CERTIFICADO',requested,error:error.message,mode}}))
+      setProgress('No se encontró una placa completa y certificada con este lote. Probá Variedad o una cantidad menor; producción sin cambios.')
     }finally{setRunning('')}
   }
 
@@ -167,12 +188,21 @@ function Trial(){
         <div><strong>3 mm</strong><small>Separación mínima obligatoria</small></div>
         <label>Número de figuras del ensayo
           <select value={count} disabled={!!running} onChange={e=>{setCount(Number(e.target.value));setResults({})}}>
-            {[10,12,15,16,17,18].map(n=><option key={n} value={n}>{n} figuras / {n*2} piezas</option>)}
+            {TRIAL_COUNT_OPTIONS.map(n=><option key={n} value={n}>{n} figuras / {n*2} piezas</option>)}
+          </select>
+        </label>
+        <label>Cómo elegir las figuras
+          <select value={selectionMode} disabled={!!running} onChange={e=>{setSelectionMode(e.target.value==='priority'?'priority':'variety');setResults({})}}>
+            <option value="variety">Más variedad · alternar modelos</option>
+            <option value="priority">Prioridad · según pedidos</option>
           </select>
         </label>
       </section>
-      <p className="prueba-note">Este conjunto se toma de las figuras pendientes con base y tapa, ordenadas por la prioridad actual. No se registra ningún pedido ni se descuenta stock.</p>
-      <p className="prueba-selection">{summary||'No se encontraron figuras compatibles con base y tapa.'}</p>
+      <p className="prueba-note">{selectionMode==='priority'
+        ?'Prioridad: respeta el orden de entrega de las unidades pendientes. Un pedido grande de mates puede dominar la placa.'
+        :'Variedad: alterna modelos entre los pendientes para ensayar combinaciones distintas. Puede postergar unidades de pedidos prioritarios; NO es una orden de corte.'} Ninguna acción registra cortes ni descuenta stock.</p>
+      <p className="prueba-selection"><b>Seleccionadas:</b> {summary||'No se encontraron figuras compatibles con base y tapa.'}</p>
+      <p className="prueba-selection"><b>Pendientes fuera de esta prueba:</b> {deferred.length} figuras {deferredSummary?'· '+deferredSummary:''}</p>
       <section className="prueba-engine">
         <label>Motor separado de pruebas (nunca producción)
           <input value={engine} disabled={!!running} onChange={e=>setEngine(e.target.value)} placeholder="https://polifan-motor-1230-bench-v2.onrender.com o http://localhost:5055"/>
@@ -190,6 +220,7 @@ function Trial(){
           <h2>{mode==='fast'?'Rápido':'Compacto'}</h2>
           {result?<><h3>{result.status}</h3>{result.error?<p className="prueba-error">{result.error}</p>:<>
             <p><b>{result.count} figuras / {result.pieces} piezas</b> · {result.seconds} s</p>
+            {result.count<result.requested&&<p className="prueba-error"><b>Pediste {result.requested}, se certificaron solamente {result.count}.</b> Las otras {result.requested-result.count} siguen pendientes. Esto NO es una placa de {result.requested} figuras. {result.deferredModels?.map(x=>x.figure+' ×'+x.qty).join(' · ')}</p>}
             <p>Gap {result.gap.toFixed(3)} mm · ancho {result.width.toFixed(1)} mm · ocupación {result.density.toFixed(1)}%</p>
             <LocalPreview svgText={result.svgText} mode={mode}/>
           </>}</>:<p>Este modo todavía no se probó.</p>}
