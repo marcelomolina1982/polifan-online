@@ -14,7 +14,7 @@ def _model(k):
     return str(k['figure']).strip().casefold()
 
 
-def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False, sector=False, balanced=False, wall_seconds=None, rescue_only=False):
+def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False, sector=False, balanced=False, wall_seconds=None, rescue_only=False, fair_budget=False):
     start = time.monotonic()
     deadline = start + max(0, wall_seconds) if wall_seconds is not None else float('inf')
     def remaining_budget(cap):
@@ -75,6 +75,11 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
                 'placements':placements}
 
     baseline = metrics(old, seed, 'base')
+    # Reserve independent slices before search so a slow direct attempt cannot
+    # consume all rescue time. With no sector, divide between direct/exchange.
+    available = remaining_budget(42)
+    slices = ({'direct':available*.40,'sector':available*.35,'exchange':available*.25}
+              if sector else {'direct':available*.60,'sector':0,'exchange':available*.40}) if fair_budget else {'direct':12,'sector':15,'exchange':15}
     direct = None
     direct_start = time.monotonic()
     ordered = sorted(extras, key=lambda k: (counts[_model(k)], k['priority'], sum(p['geom'].area for p in k['parts'])))
@@ -82,7 +87,7 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
         # Prefer variety; do not increase the concentration of a single model.
         if counts[_model(extra)] >= max(counts.values()):
             continue
-        remaining = remaining_budget(12-(time.monotonic()-direct_start))
+        remaining = remaining_budget(slices['direct']-(time.monotonic()-direct_start))
         if remaining <= 0:
             break
         result, _ = try_extend_one_complete_kit(old+[extra], seed, validate=certify,
@@ -91,34 +96,45 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
             direct = metrics(old+[extra], result, 'direct')
             break
     direct_elapsed = time.monotonic()-direct_start
-    exchange_start = time.monotonic()
-    result, reason = None, 'No solicitado o presupuesto agotado'
-    exchange_budget = remaining_budget(15)
-    if exchange_budget > 0 and not (rescue_only and direct is not None):
-        result, reason = try_exchange_one_for_two(kits, seed, validate=certify, width_mm=width_mm,
-             height_mm=height_mm, gap_mm=gap_mm, wall_seconds=exchange_budget, max_attempts=6, diagonal=diagonal)
-    exchange = None
-    if result is not None:
-        result_ids = {str(p['instanceId']) for p in result}
-        selected = [k for k in kits if all(str(p['instanceId']) in result_ids for p in k['parts'])]
-        if len(selected) != len(old)+1:
-            raise ValueError('El intercambio no aumentó exactamente un kit')
-        exchange = metrics(selected, result, 'exchange')
-    exchange_elapsed = time.monotonic()-exchange_start
     local = None
-    sector_reason = 'No solicitado'
-    sector_start = time.monotonic()
-    sector_budget = remaining_budget(15)
-    if sector and direct is None and sector_budget > 0:
-        result, sector_reason = try_sector_growth(kits, seed, validate=certify, width_mm=width_mm,
-            height_mm=height_mm, gap_mm=gap_mm, diagonal=diagonal, wall_seconds=sector_budget)
+    def run_exchange():
+        exchange_start = time.monotonic()
+        result, reason = None, 'No solicitado o presupuesto agotado'
+        exchange_budget = remaining_budget(slices['exchange'])
+        if exchange_budget > 0 and not (rescue_only and (direct is not None or (fair_budget and local is not None))):
+            result, reason = try_exchange_one_for_two(kits, seed, validate=certify, width_mm=width_mm,
+                 height_mm=height_mm, gap_mm=gap_mm, wall_seconds=exchange_budget, max_attempts=6, diagonal=diagonal)
+        exchange = None
         if result is not None:
             result_ids = {str(p['instanceId']) for p in result}
             selected = [k for k in kits if all(str(p['instanceId']) in result_ids for p in k['parts'])]
-            if len(selected) != len(old)+1 or not old_ids <= {str(k['kitId']) for k in selected}:
-                raise ValueError('Redistribución incompleta')
-            local = metrics(selected, result, 'sector')
-    sector_elapsed = time.monotonic()-sector_start
+            if len(selected) != len(old)+1:
+                raise ValueError('El intercambio no aumentó exactamente un kit')
+            exchange = metrics(selected, result, 'exchange')
+        exchange_elapsed = time.monotonic()-exchange_start
+        return exchange, reason, exchange_elapsed
+    def run_sector():
+        local = None
+        sector_reason = 'No solicitado'
+        sector_start = time.monotonic()
+        sector_budget = remaining_budget(slices['sector'])
+        if sector and direct is None and sector_budget > 0:
+            result, sector_reason = try_sector_growth(kits, seed, validate=certify, width_mm=width_mm,
+                height_mm=height_mm, gap_mm=gap_mm, diagonal=diagonal, wall_seconds=sector_budget)
+            if result is not None:
+                result_ids = {str(p['instanceId']) for p in result}
+                selected = [k for k in kits if all(str(p['instanceId']) in result_ids for p in k['parts'])]
+                if len(selected) != len(old)+1 or not old_ids <= {str(k['kitId']) for k in selected}:
+                    raise ValueError('Redistribución incompleta')
+                local = metrics(selected, result, 'sector')
+        sector_elapsed = time.monotonic()-sector_start
+        return local, sector_reason, sector_elapsed
+    if fair_budget:
+        local, sector_reason, sector_elapsed = run_sector()
+        exchange, reason, exchange_elapsed = run_exchange()
+    else:
+        exchange, reason, exchange_elapsed = run_exchange()
+        local, sector_reason, sector_elapsed = run_sector()
     candidates = [x for x in (direct, local, exchange) if x is not None]
     best = max(candidates, key=lambda x: (x['kitCount'],x['distinctModels'],-x['maxModelRepeat'],x['occupancyPct'], -len(x['removedKitIds']), x['strategy']=='direct'), default=baseline)
     decisions=[]
@@ -132,4 +148,5 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
             'sectorSearch':bool(sector), 'sectorReason':sector_reason, 'sectorSeconds':round(sector_elapsed,3),
             'exchangeReason':reason, 'directSeconds':round(direct_elapsed,3),
             'exchangeSeconds':round(exchange_elapsed,3),
+            'fairBudget':bool(fair_budget), 'strategyBudgetSeconds':{k:round(v,3) for k,v in slices.items()},
             'elapsedSeconds':round(time.monotonic()-start,3)}
