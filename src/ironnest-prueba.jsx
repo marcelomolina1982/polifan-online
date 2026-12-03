@@ -179,7 +179,7 @@ function Trial(){
           // On the free staging CPU, two failed NFP searches may take 130s.
           // Never launch one when it could consume the entire remaining
           // budget, obscuring an already certified plate.
-          if(remaining<PROGRESSIVE_RESERVE_MS+25000)break
+          if(remaining<PROGRESSIVE_RESERVE_MS+130000)break
           try{
             const grown=await tryBatch([...best.selectedKits,extra],
               'Agregando '+String(extra.figure||'una figura')+' a '+(best.count+1))
