@@ -52,6 +52,7 @@ const kits=Array.from({length:2},(_,i)=>({
   }))
 }))
 const expected=new Map(kits.flatMap(k=>k.parts.map(p=>[p.instanceId,k.kitId])))
+let certifiedSeed=null
 for(const mode of ['fast','compact']){
   const started=await request('/ironnest/solve-start',{
     method:'POST',headers:{'Content-Type':'application/json'},
@@ -82,6 +83,7 @@ for(const mode of ['fast','compact']){
     ids.add(p.instanceId)
   }
   assert.equal(ids.size,4)
+  if(mode==='fast')certifiedSeed=result.placements
   console.log('STAGING_SOLVE_OK',JSON.stringify({
     mode,completeKits:2,pieces:ids.size,
     gapMm:result.layoutValidation.minimumMeasuredGapMm,
@@ -89,3 +91,48 @@ for(const mode of ['fast','compact']){
     geometricOccupancyPct:result.geometricOccupancyPct
   }))
 }
+
+ 
+// The new incremental endpoint must accept a certified 2-kit incumbent and
+// add BOTH base and lid of a third figure without redoing the global solver.
+// Synthetic paths only, no customer data, no production requests.
+assert.ok(Array.isArray(certifiedSeed)&&certifiedSeed.length===4)
+const third={
+  kitId:'staging-synthetic-new',figure:'Third synthetic figure',
+  parts:[0,1].map(j=>({
+    kitId:'staging-synthetic-new',
+    instanceId:'staging-synthetic-new-'+j,
+    sourceWidthCm:4,sourceHeightCm:4,
+    svgText:svg,allowRotate:true
+  }))
+}
+const batch=[...kits,third]
+const beginning=Date.now()
+const start=await request('/ironnest/solve-start',{
+  method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({
+    optimizationMode:'fast',kits:batch,incrementalOnly:true,
+    incumbentPlacements:certifiedSeed
+  })
+})
+assert.equal(start.status,202,JSON.stringify(start.json))
+let finished
+for(let t=0;t<40;t++){
+  await delay(1000)
+  finished=await request('/ironnest/solve-status?id='+encodeURIComponent(start.json.jobId))
+  if(finished.status!==202)break
+}
+assert.equal(finished.status,200,JSON.stringify(finished?.json))
+assert.equal(finished.json.ok,true,JSON.stringify(finished?.json))
+const extra=finished.json.result
+assert.equal(extra?.ok,true)
+assert.equal(extra.layoutValidation?.ok,true)
+assert.equal(extra.placements?.length,6)
+assert.ok(Number(extra.layoutValidation?.minimumMeasuredGapMm)>=3)
+const expectedAll=new Set(batch.flatMap(k=>k.parts.map(p=>p.instanceId)))
+assert.deepEqual(new Set(extra.placements.map(p=>p.instanceId)),expectedAll)
+assert.equal(extra.placements.filter(p=>p.kitId==='staging-synthetic-new').length,2)
+console.log('STAGING_INCREMENTAL_OK',JSON.stringify({
+  fromKits:2,toKits:3,certifiedParts:6,gapMm:extra.layoutValidation.minimumMeasuredGapMm,
+  seconds:Number(((Date.now()-beginning)/1000).toFixed(2))
+}))
