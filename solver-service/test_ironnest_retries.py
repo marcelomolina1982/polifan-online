@@ -32,7 +32,7 @@ class RetryTests(unittest.TestCase):
         self.assertEqual([t['profile'] for t in r['trace']],[x[0] for x in calls])
         self.assertTrue(all(0<x[2]<=24 for x in calls))
 
-    def test_retry_can_find_new_candidate_without_losing_base(self):
+    def test_retry_errors_preserve_base(self):
         old,seed,extras=fixture()
         opts=dict(validate=validate,width_mm=W,height_mm=H,gap_mm=G)
         base=compare_growth(old+extras,seed,wall_seconds=0,**opts)
@@ -41,6 +41,23 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(r['best'],r['baseline'])
         self.assertEqual(len(r['trace']),8)
         self.assertTrue(all(t['reason']=='error_de_busqueda' for t in r['trace']))
+
+    def test_alternative_profile_finds_candidate_beyond_first_four(self):
+        from test_ironnest_exchange import kit
+        old,seed,_=fixture()
+        old=old[:2];seed=seed[:4]
+        extras=[kit(i,f'oversize-{i}',i,230,110) for i in range(20,24)]
+        extras.append(kit(24,'small-fit',100,10,10))
+        opts=dict(validate=validate,width_mm=W,height_mm=H,gap_mm=G,diagonal=False,sector=False)
+        # Disable exchange to isolate the direct candidate-order difference.
+        with patch('ironnest_compare.try_exchange_one_for_two',return_value=(None,'disabled for test')):
+            normal=progressive_growth(old+extras,seed,target=3,wall_seconds=10,**opts)
+            retry=progressive_growth(old+extras,seed,target=3,wall_seconds=10,retries=True,**opts)
+        self.assertEqual(normal['best']['kitCount'],2)
+        self.assertEqual(retry['best']['kitCount'],3)
+        self.assertEqual(retry['best']['addedKitIds'],['24'])
+        self.assertEqual(retry['best']['removedKitIds'],[])
+        self.assertTrue(validate(old+[extras[-1]],retry['best']['placements'])[0]['ok'])
 
     def test_unknown_profile_is_rejected(self):
         old,seed,extras=fixture()
