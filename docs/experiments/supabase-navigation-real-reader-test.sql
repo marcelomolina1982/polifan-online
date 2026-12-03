@@ -69,8 +69,7 @@ begin
 
   return query select v_out,v_updated;
 end;
-$function$
-
+$function$;
 CREATE FUNCTION delta_integration_lab.get_v2_sections_delta_lab(p_keys text[],p_known jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $$
 DECLARE out jsonb;
