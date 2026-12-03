@@ -33,6 +33,8 @@ jobs:
         run: node scripts/test-vercel-branch-allowlist.mjs
       - name: Validate balanced figure selection and strict fallback
         run: node scripts/test-ironnest-trial-selection.mjs
+      - name: Verify progressive growth never loses a certified plate
+        run: node scripts/test-ironnest-trial-progression.mjs
       - name: Audit read-only staging screen
         run: npm run test:ironnest-prueba
       - name: Compile independent read-only trial page
