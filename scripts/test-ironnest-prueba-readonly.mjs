@@ -9,6 +9,10 @@ assert.match(trial,/TRIAL_MIN_GAP_MM=3/)
 assert.match(trial,/gap<TRIAL_MIN_GAP_MM/)
 assert.match(trial,/isCertifiedTrialResult/)
 assert.match(trial,/source\.slice\(0,limit\)/)
+const progression=fs.readFileSync(new URL('../src/lib/ironnestTrialProgression.js',import.meta.url),'utf8')
+assert.match(progression,/PROGRESSIVE_START_KITS=10/)
+assert.match(progression,/deferredTrialKits/)
+assert.match(progression,/isBetterCertifiedTrial/)
 const motor=fs.readFileSync(new URL('../src/pages/MotorDefinitivo.jsx',import.meta.url),'utf8')
 
 for(const item of [
@@ -21,11 +25,14 @@ for(const item of [
   'isCertifiedTrialResult(result,kits)',
   'buildIronNestPayload(kits,{optimizationMode:mode})',
   "composeIndustrialSvg(r.placements,partMap)",
-  "'CERTIFICADO EN ENSAYO':'RESCATE CERTIFICADO EN ENSAYO'", 
+  "'CERTIFICADO EN ENSAYO':'MEJOR PLACA CERTIFICADA EN ENSAYO'", 
   'selectTrialKits(candidate.all,count,selectionMode)',
   'TRIAL_COUNT_OPTIONS.map(',
-  'canFallbackToTwelve(',
-  'No entraron las ',
+  'shouldTryProgressiveGrowth(',
+  'orderedGrowthCandidates(',
+  'updateBest(await tryBatch(initial',
+  'selectedKits:batch',
+  'Conservamos ', 
   'Pediste {result.requested}, se certificaron solamente {result.count}',
   'NO MODIFICA SUPABASE',
   'No existen botones de registro'
