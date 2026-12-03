@@ -1,0 +1,60 @@
+name: IronNest private real-fixture test bundle (no customer SVGs)
+
+on:
+  push:
+    branches: [experiment/ironnest-integrated-20261201]
+    paths:
+      - '.github/workflows/ironnest-real-fixture-bundle.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-offline-test-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build portable wheels from pinned solver-service requirements
+        run: |
+          mkdir -p local-test/solver-service local-test/wheels
+          cp solver-service/*.py solver-service/requirements.txt local-test/solver-service/
+          python -m pip wheel --wheel-dir local-test/wheels -r solver-service/requirements.txt
+      - name: Verify no private figure files are present
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root=Path('local-test')
+          assert not list(root.rglob('*.svg')), "Never upload private SVG fixtures to GitHub"
+          assert not list(root.rglob('*.json')), "Do not bundle order or customer records"
+          assert (root/'solver-service'/'ironnest_benchmark_app.py').exists()
+          assert (root/'solver-service'/'certify_existing_plate.py').exists()
+          wheels=list((root/'wheels').glob('*.whl'))
+          assert wheels, "Missing offline wheel dependencies"
+          print(f"OK: {len(wheels)} wheels; source-only test runtime")
+          PY
+      - name: Create offline package for private local testing
+        run: |
+          cat > local-test/README.txt <<'EOF'
+          IRONNEST PRIVATE TEST RUNTIME, EXPERIMENTAL (NO PRIVATE FIXTURES)
+          This archive contains solver source from the experimental integration
+          branch and third-party dependency wheels. It does not include any
+          user SVG, orders, or stock.
+
+          Run in a private local directory:
+            python -m pip install --no-index --find-links wheels -r solver-service/requirements.txt
+          Then use a local test script to build an industrial kit payload from
+          a private SVG. Do not upload SVGs to GitHub.
+          The live Render production service is not affected.
+          EOF
+          cd local-test && zip -qr ../ironnest-real-fixture-runtime.zip .
+          ls -lh ../ironnest-real-fixture-runtime.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ironnest-real-fixture-runtime
+          path: ironnest-real-fixture-runtime.zip
+          retention-days: 1

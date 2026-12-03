@@ -1,11 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "case \"$VERCEL_PROJECT_ID:$VERCEL_GIT_COMMIT_REF\" in \"prj_ZDDrywKjX6lBXYL8LsYDNrhJhT01:app-v2-parallel\"|\"prj_BVH6xcl7iSdhFvUXp2XJJBvTLmJu:main\"|\"prj_BVH6xcl7iSdhFvUXp2XJJBvTLmJu:recovery-sparrow-ui-20260908\") exit 1;;*) exit 0;;esac",
+  "ignoreCommand": "node scripts/vercel-branch-allowlist.cjs",
   "redirects": [
     {
       "source": "/",
       "has": [
-        { "type": "query", "key": "pedido", "value": "1" }
+        {
+          "type": "query",
+          "key": "pedido",
+          "value": "1"
+        }
       ],
       "destination": "https://tu-vida-en-tinta-catalogo-v2.vercel.app/",
       "permanent": true
@@ -28,19 +32,39 @@
   "headers": [
     {
       "source": "/",
-      "headers": [{"key":"Cache-Control","value":"no-store, no-cache, must-revalidate"}]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, no-cache, must-revalidate"
+        }
+      ]
     },
     {
       "source": "/index.html",
-      "headers": [{"key":"Cache-Control","value":"no-store, no-cache, must-revalidate"}]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, no-cache, must-revalidate"
+        }
+      ]
     },
     {
       "source": "/sw.js",
-      "headers": [{"key":"Cache-Control","value":"no-store, no-cache, must-revalidate"}]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, no-cache, must-revalidate"
+        }
+      ]
     },
     {
       "source": "/version.json",
-      "headers": [{"key":"Cache-Control","value":"no-store, no-cache, must-revalidate"}]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, no-cache, must-revalidate"
+        }
+      ]
     }
   ]
 }

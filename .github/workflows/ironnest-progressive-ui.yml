@@ -1,0 +1,21 @@
+name: IronNest progressive read-only UI
+on:
+  push:
+    branches: [experiment/ironnest-progressive-ui-20261203]
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node scripts/test-ironnest-progressive-ui.mjs
+      - run: node scripts/test-ironnest-trial-selection.mjs
+      - run: node scripts/test-ironnest-trial-progression.mjs
+      - run: npm run test:ironnest-prueba
+      - run: npm run build:ironnest-prueba

@@ -267,7 +267,7 @@ export default function MotorDefinitivo({db,onSave}){
   setProgress(`Modo PLACA ×${multiplier} · IronNest ${nestingMode==='compact'?'compacto experimental':'rápido'} · buscando 10 figuras completas…`)
   try{
     const data=await solveCompleteKitsWithIronNestLab(industrial.kits,{
-      targetComplete:Math.min(10,industrial.kits.length),maxGrowth:16,optimizationMode:nestingMode,
+      targetComplete:Math.min(10,industrial.kits.length),maxGrowth:nestingMode==='compact'?18:16,optimizationMode:nestingMode,
       onProgress:p=>{setElapsed(Math.round((Date.now()-started)/1000));setProgress(p?.stage||'IronNest calculando…')},
       onJobStarted:j=>{const active={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,candidateLimit,optimizationMode:nestingMode,startedAt:started,overallStartedAt:started,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null};saveActiveJob(active);setActiveJob(active)}
     })
@@ -358,3 +358,6 @@ export default function MotorDefinitivo({db,onSave}){
     </tbody></table></div>
   </>
 }
+// Pure selection/geometry helpers reused by the isolated READ-ONLY benchmark screen.
+// Nothing in that screen can call the operational registerPlan handler.
+export {libraryIndex, pendingUnits, buildIndustrialKits, composeIndustrialSvg}

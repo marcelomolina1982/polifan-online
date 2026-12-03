@@ -1,0 +1,36 @@
+name: IronNest offline certifier bundle (no private SVGs)
+
+on:
+  push:
+    branches: [experiment/ironnest-integrated-20261201]
+    paths:
+      - scripts/build_ironnest_offline_bundle.py
+      - .github/workflows/ironnest-offline-bundle.yml
+      - solver-service/app.py
+      - solver-service/benchmark_routes.py
+      - solver-service/certify_existing_plate.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install only open-source SVG path parser
+        run: python -m pip install svgpathtools==1.7.4 shapely==2.1.2
+      - name: Create offline source-and-parser bundle
+        run: python scripts/build_ironnest_offline_bundle.py
+      - name: Verify offline certification code on synthetic-only fixture
+        run: cd ironnest_offline_bundle && python test_certify_existing_plate.py
+      - name: Upload bundle with no private SVGs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ironnest-offline-certifier
+          path: ironnest_offline_bundle.zip
+          retention-days: 2

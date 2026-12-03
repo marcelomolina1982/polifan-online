@@ -354,6 +354,32 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   // Grow certified kits before trying to rearrange them: complete figure count
   // is the main objective, not gap or pretty-looking negative space.
   const growthLimit=Math.min(Number(maxGrowth)||16,ordered.length)
+
+  // A real private 18-kit / 36-part batch was certified in one bounded backend
+  // search. Avoid six serial 11->12->...->18 requests when the same complete
+  // batch can be verified in one call. Only for opt-in compact experimentation,
+  // after the ten-kit certified baseline is already preserved.
+  // A failed direct attempt never discards the certified baseline and the
+  // ordinary incremental growth strategy remains available.
+  if(optimizationMode==='compact'&&baseTarget===10&&growthLimit>=18&&
+     ordered.length>=18&&best.selectedKits.length>=10){
+    const remaining=MAX_TOTAL_SOLVE_MS-(Date.now()-startedOverall)
+    if(remaining>=145000){
+      const chosen=[...best.selectedKits],ids=new Set(chosen.map(k=>String(k.kitId)))
+      for(const kit of ordered){
+        if(chosen.length>=18)break
+        if(!ids.has(String(kit.kitId))){chosen.push(kit);ids.add(String(kit.kitId))}
+      }
+      try{
+        const direct=await solveBatch(chosen,'salto directo experimental a 18 completas',Math.min(90000,remaining-120000))
+        if(direct.selectedKits.length>best.selectedKits.length)best=direct
+      }catch(error){
+        if(isIronNestTransientError(error)||error?.name==='AbortError')throw error
+        onProgress?.({stage:'IronNest · 18 no entraron; conservando la mejor placa y probando crecimiento gradual…',
+                      completeFigures:best.selectedKits.length})
+      }
+    }
+  }
   const growCertified=async(initial,reserveForAnotherBaseMs=0)=>{
     let current=initial
     let selectedIds=new Set(current.selectedKits.map(k=>String(k.kitId)))

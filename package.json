@@ -12,7 +12,9 @@
     "test:journey": "node scripts/test-customer-journey-operational.mjs",
     "test:state-revision": "node scripts/test-state-save-revision-guards.mjs && node scripts/test-save-revision-behavior.mjs && node scripts/test-save-catalog-canonicalization.mjs",
     "test:v2-stable-route": "node scripts/test-v2-stable-route.mjs",
-    "test:ironnest-fallback": "node scripts/test-ironnest-certified-fallback.mjs"
+    "test:ironnest-fallback": "node scripts/test-ironnest-certified-fallback.mjs",
+    "build:ironnest-prueba": "vite build --config vite.config.ironnest-prueba.js",
+    "test:ironnest-prueba": "node scripts/test-ironnest-prueba-readonly.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.112.4",

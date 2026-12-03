@@ -1,0 +1,87 @@
+name: IronNest integrated compact client and backend
+
+on:
+  push:
+    branches: [experiment/ironnest-integrated-20261201]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Check compact strategy and certified recovery
+        run: |
+          npm run test:ironnest-fallback
+          node scripts/test-ironnest-compact-ui.mjs
+          node scripts/test-ironnest-compact-candidates.mjs
+          node scripts/test-ironnest-compact-rebase.mjs
+          node scripts/test-ironnest-compact-direct-18.mjs
+          node scripts/test-ironnest-keep-best-on-resume.mjs
+      - name: Compile complete application (no deployment)
+        run: npm run build
+      - name: Verify Vercel branch whitelist leaves operational sites protected
+        run: node scripts/test-vercel-branch-allowlist.mjs
+      - name: Validate balanced figure selection and strict fallback
+        run: node scripts/test-ironnest-trial-selection.mjs
+      - name: Verify progressive growth never loses a certified plate
+        run: node scripts/test-ironnest-trial-progression.mjs
+      - name: Audit read-only staging screen
+        run: npm run test:ironnest-prueba
+      - name: Compile independent read-only trial page
+        run: npm run build:ironnest-prueba
+      - name: Verify Vercel preview cannot serve operational app
+        env:
+          VERCEL_ENV: preview
+          VERCEL_GIT_COMMIT_REF: experiment/ironnest-integrated-20261201
+        run: |
+          npx vite build
+          test -f dist/ironnest-prueba.html
+          test ! -e dist/index.html
+
+  backend-api-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify sources compile
+        run: |
+          python -m py_compile solver-service/ironnest_benchmark_app.py
+          python -m py_compile solver-service/test_ironnest_integrated_api.py
+      - name: Install pinned engine and geometry dependencies
+        run: python -m pip install -r solver-service/requirements.txt
+      - name: Verify offline certification of already arranged SVG
+        timeout-minutes: 2
+        run: cd solver-service && python test_certify_existing_plate.py
+      - name: Verify 16 complete kits via exact-certified silhouette fallback
+        timeout-minutes: 3
+        run: cd solver-service && python test_ironnest_silhouette_repack.py
+      - name: Verify dense 30-piece acceleration remains search-only and safe
+        timeout-minutes: 2
+        run: cd solver-service && python test_ironnest_large_batch_search.py
+      - name: Verify safe 10-to-11 incremental layout extension
+        timeout-minutes: 3
+        run: cd solver-service && python test_ironnest_incremental.py
+      - name: Verify bounded solver and safe fallback
+        run: cd solver-service && python test_ironnest_compact_backup.py
+      - name: Verify tighter second-pass gap never goes below 3mm
+        run: cd solver-service && python test_ironnest_progressive_gap.py
+      - name: Verify selective diagonal geometry with real IronNest engine
+        run: cd solver-service && python test_ironnest_compact_real_solver.py
+      - name: Test actual Flask job API with ten synthetic complete kits
+        timeout-minutes: 2
+        run: cd solver-service && python test_ironnest_integrated_api.py
+      - name: Compare 4.5mm versus 3.5mm on identical irregular synthetic shapes
+        timeout-minutes: 3
+        run: cd solver-service && python -u benchmark_ironnest_compact_20.py
