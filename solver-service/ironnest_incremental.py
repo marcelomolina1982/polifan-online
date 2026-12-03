@@ -21,9 +21,14 @@ def _draw(out,geom,ox=0.0,oy=0.0):
         pts=np.rint(xy-[ox,oy]).astype(np.int32)
         if len(pts)>=3:cv2.fillPoly(out,[pts],1)
 
-def _variants(part):
+# Keep the existing fast search as the default; the experimental mode
+# samples the full turn, with diagonal angles early in the search.
+_DIAGONAL_ANGLES=(0,90,45,135,15,30,60,75,105,120,150,165,180,270,225,315,195,210,240,255,285,300,330,345)
+
+def _variants(part, diagonal=False):
     result=[]
-    for angle in ([0,90] if part.get("allowRotate",True) else [0]):
+    angles=(_DIAGONAL_ANGLES if diagonal else (0,90)) if part.get("allowRotate",True) else (0,)
+    for angle in angles:
         geom=shp_rotate(part["geom"],angle,origin=(0,0))
         x0,y0,x1,y1=geom.bounds
         w,h=int(np.ceil(x1-x0))+2,int(np.ceil(y1-y0))+2
@@ -33,7 +38,7 @@ def _variants(part):
         if mask.any():result.append((angle,x0,y0,mask))
     return result
 
-def _positions(occupied,variant,gap_mm=3.0,count=12):
+def _positions(occupied,variant,gap_mm=3.0,count=12,spread=False):
     angle,x0,y0,mask=variant
     h,w=mask.shape
     H,W=occupied.shape
@@ -48,6 +53,29 @@ def _positions(occupied,variant,gap_mm=3.0,count=12):
     ys,xs=np.nonzero(overlap<0.05)
     if len(xs)==0:return []
     picks=[];cells=set()
+    if spread:
+        # A single left-biased scan can consume every candidate. Give the
+        # opposing corners and central pockets independent chances.
+        directions=((3,1),(1,3),(-3,1),(-1,3),(3,-1),(1,-3),(-3,-1),(-1,-3))
+        per_direction=max(1,count//len(directions))
+        for wx,wy in directions:
+            score=xs*wx+ys*wy
+            top=np.argsort(score,kind="stable")[:min(len(xs),max(60,count*35))]
+            accepted=0
+            for idx in top:
+                x,y=int(xs[idx]),int(ys[idx]);cell=(x//12,y//12)
+                if cell in cells:continue
+                cells.add(cell);picks.append((angle,x0,y0,mask,x,y))
+                accepted+=1
+                if len(picks)>=count:return picks
+                if accepted>=per_direction:break
+        # Deterministically sample the remaining valid positions across the plate.
+        for idx in np.linspace(0,len(xs)-1,min(len(xs),count*16),dtype=int):
+            x,y=int(xs[idx]),int(ys[idx]);cell=(x//12,y//12)
+            if cell in cells:continue
+            cells.add(cell);picks.append((angle,x0,y0,mask,x,y))
+            if len(picks)>=count:break
+        return picks
     for wx,wy in ((3,1),(1,3),(3,-1),(1,-3)):
         score=xs*wx+ys*wy
         top=np.argsort(score,kind="stable")[:min(len(xs),max(60,count*35))]
@@ -66,7 +94,7 @@ def _place(part,option):
 
 def try_extend_one_complete_kit(kits,seed_placements,*,validate,
                                 width_mm=1230,height_mm=580,wall_seconds=15.0,
-                                gap_mm=3.0):
+                                gap_mm=3.0,diagonal=False):
     """Return (fully certified placements or None, reason)."""
     start=time.monotonic()
     if not isinstance(seed_placements,list) or len(seed_placements)<2:
@@ -95,6 +123,43 @@ def try_extend_one_complete_kit(kits,seed_placements,*,validate,
     for _,g in rows:_draw(occupied,g)
     if not occupied.any():return None,"Base vacía"
     extras=missing[0]["parts"]
+    if diagonal:
+        # Reuse each piece's raster masks, rather than rotating the same
+        # geometry again for every first-piece candidate.
+        variants=[_variants(p,diagonal=True) for p in extras]
+        for sequence in ((0,1),(1,0)):
+            first,second=extras[sequence[0]],extras[sequence[1]]
+            first_shapes,second_shapes=variants[sequence[0]],variants[sequence[1]]
+            # One position per angle in the first round, then the other
+            # positions. This prevents a single orientation monopolizing time.
+            options=[]
+            for shape in first_shapes:
+                if time.monotonic()-start>=wall_seconds:
+                    return None,"Se agotó la búsqueda diagonal sin certificar"
+                positions=_positions(occupied,shape,gap_mm,count=8,spread=True)
+                if positions:options.append(positions)
+            for level in range(max((len(p) for p in options),default=0)):
+                for positions in options:
+                    if level>=len(positions):continue
+                    if time.monotonic()-start>=wall_seconds:
+                        return None,"Se agotó la búsqueda diagonal sin certificar"
+                    pos1=positions[level]
+                    angle,_,_,mask,x,y=pos1
+                    candidate_occ=occupied.copy()
+                    h,w=mask.shape
+                    candidate_occ[y:y+h,x:x+w]|=mask
+                    ordered=sorted(second_shapes,key=lambda shape: (min((shape[0]-angle)%360,(angle-shape[0])%360),_DIAGONAL_ANGLES.index(shape[0])))
+                    for shape2 in ordered:
+                        if time.monotonic()-start>=wall_seconds:
+                            return None,"Se agotó la búsqueda diagonal sin certificar"
+                        for pos2 in _positions(candidate_occ,shape2,gap_mm,count=4,spread=True):
+                            if time.monotonic()-start>=wall_seconds:
+                                return None,"Se agotó la búsqueda diagonal sin certificar"
+                            combined=seed_placements+[_place(first,pos1),_place(second,pos2)]
+                            cert,full_rows=validate(kits,combined)
+                            if cert.get("ok") and len(full_rows)==len(combined) and float(cert.get("minimumMeasuredGapMm") or 0)>=gap_mm:
+                                return combined,"Ambas piezas nuevas certificadas con búsqueda diagonal"
+        return None,"No entraron ambas piezas con búsqueda diagonal"
     for sequence in ((0,1),(1,0)):
         first,second=extras[sequence[0]],extras[sequence[1]]
         for shape1 in _variants(first):
