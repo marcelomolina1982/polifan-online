@@ -437,7 +437,30 @@ def _execute_industrial(payload,job_id):
     # con semillas y sesgos distintos para obligar a IronNest a reacomodar TODO
     # el lote, no sólo intentar insertar las dos piezas faltantes al final.
     # First try conservative shelf packing; certify the original detailed SVG.
-    fast_placements=_fastpack_rectangles(kits)
+    # In a staging-only extension request, verify the existing 10-kit plate
+    # independently, then add BOTH components of one further figure.
+    # Never launch another whole-plate NFP search for this bounded experiment.
+    incremental=payload.get('incrementalOnly') is True
+    if incremental:
+        try:
+            from ironnest_incremental import try_extend_one_complete_kit
+            seed=payload.get('incumbentPlacements')
+            dense_kits=_industrial_kits(payload,detailed=True)
+            fast_placements,incremental_reason=try_extend_one_complete_kit(
+                dense_kits,seed,validate=br._validate_layout,
+                width_mm=br.PLATE_WIDTH_MM,height_mm=br.PLATE_HEIGHT_MM,
+                gap_mm=br.ABSOLUTE_MIN_GAP_MM,wall_seconds=16.0)
+            if fast_placements is None:
+                print(f'IRON_INCREMENTAL_REJECT job={job_id} reason={incremental_reason}',flush=True)
+                return {'ok':False,'error':f'No se encontraron ambas piezas adicionales: {incremental_reason}',
+                        'incrementalOnly':True,'pieceCount':sum(len(k['parts']) for k in kits)},422
+            print(f'IRON_INCREMENTAL_CERTIFIED job={job_id} pieces={len(fast_placements)}',flush=True)
+        except Exception as exc:
+            print(f'IRON_INCREMENTAL_ERROR job={job_id} error={type(exc).__name__}',flush=True)
+            return {'ok':False,'error':'No se pudo validar la extensión incremental',
+                    'incrementalOnly':True},422
+    else:
+        fast_placements=_fastpack_rectangles(kits)
     fast_score=None
     if fast_placements:
         detailed_fast=_industrial_kits(payload,detailed=True)
@@ -455,7 +478,7 @@ def _execute_industrial(payload,job_id):
     # Opt-in full-silhouette rearrangement: useful for mixed large and small
     # polifan figures where a shelf pack fails. Never change the fast default.
     # A raster candidate is worthless until exact SVG validation accepts it.
-    if mode=='compact' and sum(len(k['parts']) for k in kits)<=36:
+    if not incremental and mode=='compact' and sum(len(k['parts']) for k in kits)<=36:
         try:
             detailed_raster=_industrial_kits(payload,detailed=True)
             def accept_raster(candidate):
@@ -481,7 +504,9 @@ def _execute_industrial(payload,job_id):
             print(f'IRON_RASTER_UNAVAILABLE job={job_id} error={type(exc).__name__}',flush=True)
     # In compact mode preserve an exact certified quick layout while searching
     # for a narrower candidate, without starting more than two bounded searches.
-    if mode=='fast':
+    if incremental:
+        attempts=[]
+    elif mode=='fast':
         attempts=[] if fast_placements else [(1777,3,None),(2713,2,IRON_COMPACT_SETTINGS)]
     else:
         attempts=[(1777,3,IRON_COMPACT_SETTINGS),(2713,2,IRON_COMPACT_DIAGONAL_SETTINGS)]
