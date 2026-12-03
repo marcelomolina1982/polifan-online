@@ -4,6 +4,11 @@ import fs from 'node:fs'
 const app=fs.readFileSync(new URL('../src/ironnest-prueba.jsx',import.meta.url),'utf8')
 const config=fs.readFileSync(new URL('../vite.config.js',import.meta.url),'utf8')
 const html=fs.readFileSync(new URL('../ironnest-prueba.html',import.meta.url),'utf8')
+const trial=fs.readFileSync(new URL('../src/lib/ironnestTrialSelection.js',import.meta.url),'utf8')
+assert.match(trial,/TRIAL_MIN_GAP_MM=3/)
+assert.match(trial,/gap<TRIAL_MIN_GAP_MM/)
+assert.match(trial,/isCertifiedTrialResult/)
+assert.match(trial,/source\.slice\(0,limit\)/)
 const motor=fs.readFileSync(new URL('../src/pages/MotorDefinitivo.jsx',import.meta.url),'utf8')
 
 for(const item of [
@@ -13,10 +18,15 @@ for(const item of [
   'function safeEngine(text)',
   'url.hostname!==STAGING_HOST',
   "function certify(result,kits)",
-  'gap<3',
+  'isCertifiedTrialResult(result,kits)',
   'buildIronNestPayload(kits,{optimizationMode:mode})',
   "composeIndustrialSvg(r.placements,partMap)",
-  "status:'CERTIFICADO EN ENSAYO'",
+  "'CERTIFICADO EN ENSAYO':'RESCATE CERTIFICADO EN ENSAYO'", 
+  'selectTrialKits(candidate.all,count,selectionMode)',
+  'TRIAL_COUNT_OPTIONS.map(',
+  'canFallbackToTwelve(',
+  'No entraron las ',
+  'Pediste {result.requested}, se certificaron solamente {result.count}',
   'NO MODIFICA SUPABASE',
   'No existen botones de registro'
 ]){
