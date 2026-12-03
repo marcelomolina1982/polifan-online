@@ -14,8 +14,11 @@ def _model(k):
     return str(k['figure']).strip().casefold()
 
 
-def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False, sector=False, balanced=False):
+def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False, sector=False, balanced=False, wall_seconds=None, rescue_only=False):
     start = time.monotonic()
+    deadline = start + max(0, wall_seconds) if wall_seconds is not None else float('inf')
+    def remaining_budget(cap):
+        return max(0, min(cap, deadline-time.monotonic()))
     by_id = {str(k['kitId']): k for k in kits}
     part_ids = [str(p['instanceId']) for k in kits for p in k['parts']]
     if not 2 <= len(kits) <= 30 or len(by_id) != len(kits) or len(set(part_ids)) != len(part_ids):
@@ -79,7 +82,7 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
         # Prefer variety; do not increase the concentration of a single model.
         if counts[_model(extra)] >= max(counts.values()):
             continue
-        remaining = 12-(time.monotonic()-direct_start)
+        remaining = remaining_budget(12-(time.monotonic()-direct_start))
         if remaining <= 0:
             break
         result, _ = try_extend_one_complete_kit(old+[extra], seed, validate=certify,
@@ -89,8 +92,11 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
             break
     direct_elapsed = time.monotonic()-direct_start
     exchange_start = time.monotonic()
-    result, reason = try_exchange_one_for_two(kits, seed, validate=certify, width_mm=width_mm,
-         height_mm=height_mm, gap_mm=gap_mm, wall_seconds=15, max_attempts=6, diagonal=diagonal)
+    result, reason = None, 'No solicitado o presupuesto agotado'
+    exchange_budget = remaining_budget(15)
+    if exchange_budget > 0 and not (rescue_only and direct is not None):
+        result, reason = try_exchange_one_for_two(kits, seed, validate=certify, width_mm=width_mm,
+             height_mm=height_mm, gap_mm=gap_mm, wall_seconds=exchange_budget, max_attempts=6, diagonal=diagonal)
     exchange = None
     if result is not None:
         result_ids = {str(p['instanceId']) for p in result}
@@ -102,9 +108,10 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
     local = None
     sector_reason = 'No solicitado'
     sector_start = time.monotonic()
-    if sector and direct is None:
+    sector_budget = remaining_budget(15)
+    if sector and direct is None and sector_budget > 0:
         result, sector_reason = try_sector_growth(kits, seed, validate=certify, width_mm=width_mm,
-            height_mm=height_mm, gap_mm=gap_mm, diagonal=diagonal)
+            height_mm=height_mm, gap_mm=gap_mm, diagonal=diagonal, wall_seconds=sector_budget)
         if result is not None:
             result_ids = {str(p['instanceId']) for p in result}
             selected = [k for k in kits if all(str(p['instanceId']) in result_ids for p in k['parts'])]
