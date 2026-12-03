@@ -450,7 +450,8 @@ def _execute_industrial(payload,job_id):
                     height_mm=br.PLATE_HEIGHT_MM,gap_mm=br.ABSOLUTE_MIN_GAP_MM,
                     target=payload.get('targetComplete',20),wall_seconds=payload.get('budgetSeconds',60),
                     diagonal=payload.get('diagonalSearch') is not False,
-                    sector=payload.get('sectorSearch') is not False)
+                    sector=payload.get('sectorSearch') is not False,
+                    retries=payload.get('retryProfiles') is True)
             else:
                 result=compare_growth(dense,payload.get('incumbentPlacements'),
                     validate=br._validate_layout,width_mm=br.PLATE_WIDTH_MM,
