@@ -69,12 +69,16 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
             raise ValueError('Resultado sin certificar')
         models = Counter(_model(k) for k in selected)
         ids = {str(k['kitId']) for k in selected}
+        part_map={str(p['instanceId']):p for k in selected for p in k['parts']}
+        poses=[{**p,'trimXCm':float(part_map[str(p['instanceId'])].get('trimXmm',0))/10,
+                    'trimYCm':float(part_map[str(p['instanceId'])].get('trimYmm',0))/10} for p in placements]
+        used_width=max(g.bounds[2] for _,g in rows)-min(g.bounds[0] for _,g in rows)
         return {'strategy':strategy, 'kitCount':len(selected), 'pieceCount':len(placements),
                 'distinctModels':len(models), 'maxModelRepeat':max(models.values()),
                 'occupancyPct':round(100*sum(g.area for _,g in rows)/(width_mm*height_mm),3),
                 'layoutValidation':cert, 'selectedKitIds':sorted(ids),
                 'addedKitIds':sorted(ids-old_ids), 'removedKitIds':sorted(old_ids-ids),
-                'placements':placements}
+                'usedWidthMm':round(used_width,3),'placements':poses}
 
     baseline = metrics(old, seed, 'base')
     # Reserve independent slices before search so a slow direct attempt cannot
