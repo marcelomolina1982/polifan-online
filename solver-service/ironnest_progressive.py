@@ -4,10 +4,11 @@ from math import isfinite
 import time
 from ironnest_compare import compare_growth
 from ironnest_selection import choose_balanced
+from ironnest_profiles import PROFILES
 
 
 def progressive_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
-                       target=20, wall_seconds=60, diagonal=True, sector=True):
+                       target=20, wall_seconds=60, diagonal=True, sector=True, retries=False):
     if isinstance(target,bool) or not isinstance(target,int) or not 2<=target<=30:
         raise ValueError('Objetivo entre 2 y 30 figuras')
     if not isinstance(wall_seconds,(int,float)) or not isfinite(wall_seconds) or not 0<=wall_seconds<=90:
@@ -22,16 +23,20 @@ def progressive_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
     trace=[]
     stop='objetivo_alcanzado'
     target=min(target,len(kits))
+    profiles=PROFILES if retries else ('default',)
+    profile_index=0
     # Each successful iteration must add exactly one complete kit.
     while best['kitCount']<target:
         remaining=deadline-time.monotonic()
         if remaining<=0:
             stop='presupuesto_agotado';break
+        profile=profiles[profile_index]
         stage_start=time.monotonic()
         current=deepcopy(best)
         modes=[False,True] if diagonal else [False]
         # Reserve diagonal rescue time instead of giving the first mode the whole stage.
-        stage_budget=min(24,remaining)
+        # Share the remaining budget across untried profiles, not just modes.
+        stage_budget=min(24,remaining/(len(profiles)-profile_index))
         mode_caps=[stage_budget*.55,stage_budget*.45] if diagonal else [stage_budget]
         accepted=False
         for use_diagonal,mode_cap in zip(modes,mode_caps):
@@ -40,7 +45,7 @@ def progressive_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
             try:
                 result=compare_growth(kits,deepcopy(current['placements']),
                     wall_seconds=min(mode_cap,remaining),rescue_only=True,fair_budget=True,
-                    diagonal=use_diagonal,sector=sector,**opts)
+                    diagonal=use_diagonal,sector=sector,profile=profile,**opts)
                 candidate=result['best']
                 # Re-certify candidate using original geometric validation.
                 checked=compare_growth(kits,deepcopy(candidate['placements']),wall_seconds=0,**opts)['baseline']
@@ -50,7 +55,7 @@ def progressive_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
                 valid,decisions=choose_balanced(current,[checked],gap_mm=gap_mm)
                 if valid is current or checked['kitCount']!=current['kitCount']+1:
                     trace.append({'from':current['kitCount'],'to':current['kitCount'],
-                                  'diagonal':use_diagonal,'accepted':False,
+                                  'profile':profile,'diagonal':use_diagonal,'accepted':False,
                                   'reason':'sin_mejora_certificada'})
                     continue
                 # Do not replace an original or previously selected kit with a
@@ -59,11 +64,11 @@ def progressive_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
                 removed=checked['removedKitIds'];added=checked['addedKitIds']
                 if removed and max(by_id[i]['priority'] for i in added)>min(by_id[i]['priority'] for i in removed):
                     trace.append({'from':current['kitCount'],'to':current['kitCount'],
-                                  'diagonal':use_diagonal,'accepted':False,'reason':'prioridad_inferior'})
+                                  'profile':profile,'diagonal':use_diagonal,'accepted':False,'reason':'prioridad_inferior'})
                     continue
                 best=deepcopy(checked)
                 trace.append({'from':current['kitCount'],'to':best['kitCount'],
-                              'diagonal':use_diagonal,'accepted':True,'strategy':best['strategy'],
+                              'profile':profile,'diagonal':use_diagonal,'accepted':True,'strategy':best['strategy'],
                               'occupancyPct':best['occupancyPct'],
                               'seconds':round(time.monotonic()-stage_start,3),
                               'strategyBudgetSeconds':result.get('strategyBudgetSeconds',{})})
@@ -72,15 +77,22 @@ def progressive_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
                 # Invalid initial data is rejected above. Failed later attempts
                 # cannot erase a previously certified plate.
                 trace.append({'from':current['kitCount'],'to':current['kitCount'],
-                              'diagonal':use_diagonal,'accepted':False,'reason':'error_de_busqueda',
+                              'profile':profile,'diagonal':use_diagonal,'accepted':False,'reason':'error_de_busqueda',
                               'errorType':type(exc).__name__})
                 continue
-        if not accepted:
-            stop='presupuesto_agotado' if time.monotonic()>=deadline else 'sin_mejora_certificada'
+        if accepted:
+            profile_index=0
+        elif time.monotonic()>=deadline:
+            stop='presupuesto_agotado';break
+        elif profile_index+1<len(profiles):
+            profile_index+=1
+            continue
+        else:
+            stop='perfiles_agotados' if retries else 'sin_mejora_certificada'
             break
     best['addedKitIds']=sorted(set(best['selectedKitIds'])-set(original['selectedKitIds']))
     best['removedKitIds']=sorted(set(original['selectedKitIds'])-set(best['selectedKitIds']))
     return {'ok':True,'benchmarkOnly':True,'progressiveSearch':True,
-            'baseline':original,'best':best,'target':target,'trace':trace,'stopReason':stop,
+            'retryProfiles':list(profiles),'baseline':original,'best':best,'target':target,'trace':trace,'stopReason':stop,
             'improved':best['kitCount']>original['kitCount'],
             'budgetSeconds':wall_seconds,'elapsedSeconds':round(time.monotonic()-start,3)}
