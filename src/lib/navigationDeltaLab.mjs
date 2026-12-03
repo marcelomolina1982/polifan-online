@@ -13,9 +13,12 @@ export function createNavigationDelta({rpc,legacy,enabled=false}){
   return data
  })
  function reset(){reader.reset(null);unavailable=false}
- async function load(keys,options={}){
+ function load(keys,options={}){
   const {session,fullCatalog=false,navigation=false}=options
   if(!enabled||!navigation||!session?.user?.id||fullCatalog||keys.some(k=>!allowed.has(k))||unavailable)return legacy(keys,{fullCatalog})
+  return readExperimental(keys,session,fullCatalog)
+ }
+ async function readExperimental(keys,session,fullCatalog){
   try{return {...await reader.read(keys,{session}),updatedAt:''}}
   catch(error){
    // ONLY missing experimental RPC triggers fallback. Authorization, network,
