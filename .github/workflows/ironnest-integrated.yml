@@ -31,6 +31,8 @@ jobs:
         run: npm run build
       - name: Verify Vercel branch whitelist leaves operational sites protected
         run: node scripts/test-vercel-branch-allowlist.mjs
+      - name: Validate balanced figure selection and strict fallback
+        run: node scripts/test-ironnest-trial-selection.mjs
       - name: Audit read-only staging screen
         run: npm run test:ironnest-prueba
       - name: Compile independent read-only trial page
