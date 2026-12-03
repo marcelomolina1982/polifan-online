@@ -65,6 +65,9 @@ jobs:
       - name: Verify 16 complete kits via exact-certified silhouette fallback
         timeout-minutes: 3
         run: cd solver-service && python test_ironnest_silhouette_repack.py
+      - name: Verify dense 30-piece acceleration remains search-only and safe
+        timeout-minutes: 2
+        run: cd solver-service && python test_ironnest_large_batch_search.py
       - name: Verify bounded solver and safe fallback
         run: cd solver-service && python test_ironnest_compact_backup.py
       - name: Verify tighter second-pass gap never goes below 3mm
