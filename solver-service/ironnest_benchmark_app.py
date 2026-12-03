@@ -32,10 +32,19 @@ IRON_SELECTIVE_DIAGONALS=[30.0,60.0,120.0,150.0]
 # approximation; the exact original parser geometry below remains the authority
 # and rejects every layout whose measured gap is below the 3 mm hard minimum.
 IRON_SOLVER_GAP_MM=br.GAP_MM+1.5
+# Simplify ONLY THE SEARCH proxy for complex batches on the free CPU.
+# Exact SVG geometry (detailed=True) remains untouched and is certified
+# against the same >=3mm hard limit before returning any placement.
+IRON_LARGE_BATCH_THRESHOLD=28
+IRON_LARGE_BATCH_SIMPLIFY_MM=1.5
 
-def _outline(geom):
+def _search_simplification_mm(piece_count):
+    return max(IRON_SIMPLIFY_MM,IRON_LARGE_BATCH_SIMPLIFY_MM) if piece_count>=IRON_LARGE_BATCH_THRESHOLD else IRON_SIMPLIFY_MM
+
+def _outline(geom,search_simplify_mm=None):
     if geom.geom_type=='MultiPolygon': geom=max(geom.geoms,key=lambda g:g.area)
-    geom=geom.simplify(IRON_SIMPLIFY_MM,preserve_topology=True)
+    tolerance=IRON_SIMPLIFY_MM if search_simplify_mm is None else float(search_simplify_mm)
+    geom=geom.simplify(tolerance,preserve_topology=True)
     pts=[(float(x),float(y)) for x,y in list(geom.exterior.coords)[:-1]]
     if len(pts)<3: raise ValueError('Silueta con menos de 3 vertices')
     return pts
@@ -88,9 +97,11 @@ def _run_ironnest(kits,job_id=None,settings=None,seed=1777,timeout_seconds=None,
     settings=settings or {'strategy':IRON_STRATEGY,'budget':IRON_BUDGET,
                           'restarts':IRON_RESTARTS,'separation_effort':IRON_SEPARATION_EFFORT}
     items=[]; ids=[]; rotation_sets=[]
+    expected_parts=sum(len(k.get('parts') or []) for k in kits)
+    search_simplify_mm=_search_simplification_mm(expected_parts)
     for k in kits:
         for p in (k.get('parts') or []):
-            items.append(_outline(p['geom']))
+            items.append(_outline(p['geom'],search_simplify_mm))
             ids.append(str(p.get('instanceId')))
             i=len(items)-1
             rotation_sets.append([0.0] if p.get('allowRotate') is False else (IRON_EXTRA_ROTATIONS if i in IRON_EXTRA_ROTATION_ITEMS else IRON_ROTATIONS))
@@ -101,10 +112,10 @@ def _run_ironnest(kits,job_id=None,settings=None,seed=1777,timeout_seconds=None,
         kits,settings.get('selective_diagonal_limit',0))
     for index in diagonal_ids:
         rotation_sets[index]=IRON_ROTATIONS+IRON_SELECTIVE_DIAGONALS
-    inset=IRON_SIMPLIFY_MM+0.1
+    inset=search_simplify_mm+0.1
     container=[(inset,inset),(br.PLATE_WIDTH_MM-inset,inset),(br.PLATE_WIDTH_MM-inset,br.PLATE_HEIGHT_MM-inset),(inset,br.PLATE_HEIGHT_MM-inset)]
     vertex_count=sum(len(x) for x in items)
-    print(f"IRON_START job={job_id} items={len(items)} vertices={vertex_count} strategy={settings['strategy']} rotations={len(IRON_ROTATIONS)} selective_diagonals={len(diagonal_ids)} budget={settings['budget']} restarts={settings['restarts']} effort={settings['separation_effort']} simplify={IRON_SIMPLIFY_MM} solver_gap={max(br.ABSOLUTE_MIN_GAP_MM,min(IRON_SOLVER_GAP_MM,float(settings.get('solver_gap_mm',IRON_SOLVER_GAP_MM))))}",flush=True)
+    print(f"IRON_START job={job_id} items={len(items)} vertices={vertex_count} strategy={settings['strategy']} rotations={len(IRON_ROTATIONS)} selective_diagonals={len(diagonal_ids)} budget={settings['budget']} restarts={settings['restarts']} effort={settings['separation_effort']} simplify={search_simplify_mm} solver_gap={max(br.ABSOLUTE_MIN_GAP_MM,min(IRON_SOLVER_GAP_MM,float(settings.get('solver_gap_mm',IRON_SOLVER_GAP_MM))))}",flush=True)
     started=time.time()
     ctx=multiprocessing.get_context('spawn')
     result_queue=ctx.Queue(maxsize=1)
@@ -324,7 +335,7 @@ def _fastpack_rectangles(kits):
             return placements
     return None
 
-def _raster_pack_outlines(kits,*,max_attempts=5,wall_seconds=10.0,seed=20261201):
+def _raster_pack_outlines(kits,*,max_attempts=9,wall_seconds=18.0,seed=20261201,accept=None):
     """Bounded 1mm external-silhouette candidate; NEVER a cutting certificate.
 
     A rearrangement of all pieces may succeed even when filling the gaps of
@@ -340,8 +351,9 @@ def _raster_pack_outlines(kits,*,max_attempts=5,wall_seconds=10.0,seed=20261201)
     if not parts or len(parts)>36 or max_attempts<=0:return None
     W=int(round(br.PLATE_WIDTH_MM));H=int(round(br.PLATE_HEIGHT_MM))
     if W>1600 or H>900:return None
-    margin=5
-    kernel=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*margin+1,2*margin+1))
+    # The raster is search-only: start conservatively, then allow tighter
+    # attempts. Every full candidate is checked against exact dense SVG.
+    # Invalid tight candidates are never accepted or returned.
     variants={};areas=[]
     for i,p in enumerate(parts):
         choices=[]
@@ -367,6 +379,8 @@ def _raster_pack_outlines(kits,*,max_attempts=5,wall_seconds=10.0,seed=20261201)
         alpha=(0.0,0.15,0.4,0.7)[trial%4]
         weight={i:-(areas[i]**(1-alpha)*(max(variants[i][0][3].shape)**2)**alpha)*(0.70+0.6*rng.random()) for i in order}
         order.sort(key=lambda i:weight[i])
+        margin=5 if trial<max_attempts//3 else 4 if trial<2*max_attempts//3 else 3
+        kernel=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*margin+1,2*margin+1))
         occupied=np.zeros((H,W),np.uint8);placed={};rightmost=0
         for idx in order:
             if time.monotonic()-started>wall_seconds:break
@@ -394,7 +408,10 @@ def _raster_pack_outlines(kits,*,max_attempts=5,wall_seconds=10.0,seed=20261201)
             placed[idx]={'instanceId':str(p['instanceId']),'name':str(p['instanceId']),
                          'xCm':(x-x0)/10.0,'yCm':(y-y0)/10.0,'angle':angle}
         if len(placed)==len(parts):
-            return [placed[i] for i in range(len(parts))]
+            candidate=[placed[i] for i in range(len(parts))]
+            if accept is None or accept(candidate):
+                return candidate
+            print(f'IRON_RASTER_CANDIDATE_REJECT trial={trial+1} margin={margin}',flush=True)
     return None
 
 
@@ -440,9 +457,13 @@ def _execute_industrial(payload,job_id):
     # A raster candidate is worthless until exact SVG validation accepts it.
     if mode=='compact' and sum(len(k['parts']) for k in kits)<=36:
         try:
-            raster_placements=_raster_pack_outlines(kits)
+            detailed_raster=_industrial_kits(payload,detailed=True)
+            def accept_raster(candidate):
+                cert,rows=br._validate_layout(detailed_raster,candidate)
+                gap=float(cert.get('minimumMeasuredGapMm') or 0)
+                return bool(cert.get('ok') and gap>=br.ABSOLUTE_MIN_GAP_MM and len(rows)==len(candidate))
+            raster_placements=_raster_pack_outlines(kits,accept=accept_raster)
             if raster_placements:
-                detailed_raster=_industrial_kits(payload,detailed=True)
                 raster_cert,raster_rows=br._validate_layout(detailed_raster,raster_placements)
                 gap=float(raster_cert.get('minimumMeasuredGapMm') or 0)
                 if raster_cert.get('ok') and gap>=br.ABSOLUTE_MIN_GAP_MM and len(raster_rows)==len(raster_placements):
