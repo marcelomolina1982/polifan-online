@@ -59,6 +59,17 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(retry['best']['removedKitIds'],[])
         self.assertTrue(validate(old+[extras[-1]],retry['best']['placements'])[0]['ok'])
 
+    def test_certified_preview_uses_authoritative_trim(self):
+        old,seed,extras=fixture()
+        old[0]['parts'][0]['trimXmm']=13.5
+        old[0]['parts'][0]['trimYmm']=2.5
+        seed[0]['trimXCm']=999
+        r=compare_growth(old+extras,seed,validate=validate,width_mm=W,height_mm=H,gap_mm=G,wall_seconds=0)
+        expected=next(p for p in r['best']['placements'] if p['instanceId']==seed[0]['instanceId'])
+        self.assertEqual(expected['trimXCm'],1.35)
+        self.assertEqual(expected['trimYCm'],.25)
+        self.assertGreater(r['best']['usedWidthMm'],0)
+
     def test_unknown_profile_is_rejected(self):
         old,seed,extras=fixture()
         with self.assertRaises(ValueError):
