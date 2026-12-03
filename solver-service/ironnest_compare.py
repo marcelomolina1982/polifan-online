@@ -6,13 +6,14 @@ from math import isfinite
 import time
 from ironnest_incremental import try_extend_one_complete_kit
 from ironnest_exchange import try_exchange_one_for_two
+from ironnest_sector import try_sector_growth
 
 
 def _model(k):
     return str(k['figure']).strip().casefold()
 
 
-def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False):
+def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False, sector=False):
     start = time.monotonic()
     by_id = {str(k['kitId']): k for k in kits}
     part_ids = [str(p['instanceId']) for k in kits for p in k['parts']]
@@ -96,10 +97,24 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
         if len(selected) != len(old)+1:
             raise ValueError('El intercambio no aumentó exactamente un kit')
         exchange = metrics(selected, result, 'exchange')
-    candidates = [x for x in (direct, exchange) if x is not None]
-    best = max(candidates, key=lambda x: (x['kitCount'],x['distinctModels'],-x['maxModelRepeat'],x['occupancyPct'], x['strategy']=='direct'), default=baseline)
+    local = None
+    sector_reason = 'No solicitado'
+    sector_start = time.monotonic()
+    if sector and direct is None:
+        result, sector_reason = try_sector_growth(kits, seed, validate=certify, width_mm=width_mm,
+            height_mm=height_mm, gap_mm=gap_mm, diagonal=diagonal)
+        if result is not None:
+            result_ids = {str(p['instanceId']) for p in result}
+            selected = [k for k in kits if all(str(p['instanceId']) in result_ids for p in k['parts'])]
+            if len(selected) != len(old)+1 or not old_ids <= {str(k['kitId']) for k in selected}:
+                raise ValueError('Redistribución incompleta')
+            local = metrics(selected, result, 'sector')
+    sector_elapsed = time.monotonic()-sector_start
+    candidates = [x for x in (direct, local, exchange) if x is not None]
+    best = max(candidates, key=lambda x: (x['kitCount'],x['distinctModels'],-x['maxModelRepeat'],x['occupancyPct'], -len(x['removedKitIds']), x['strategy']=='direct'), default=baseline)
     return {'ok':True, 'benchmarkOnly':True, 'diagonalSearch':bool(diagonal), 'improved':best is not baseline,
-            'baseline':baseline, 'direct':direct, 'exchange':exchange, 'best':best,
+            'baseline':baseline, 'direct':direct, 'exchange':exchange, 'sector':local, 'best':best,
+            'sectorSearch':bool(sector), 'sectorReason':sector_reason, 'sectorSeconds':round(sector_elapsed,3),
             'exchangeReason':reason, 'directSeconds':round(direct_elapsed,3),
             'exchangeSeconds':round(time.monotonic()-exchange_start,3),
             'elapsedSeconds':round(time.monotonic()-start,3)}
