@@ -34,8 +34,8 @@ def certify(kits, placements):
 
 def fixture():
     old=[make_kit('base-a',3,3,False),make_kit('base-b',3,3,False)]
-    seed=[pose(old[0],0,2,2),pose(old[0],1,58,2),pose(old[1],0,2,58),pose(old[1],1,58,58)]
-    extra=make_kit('long',70,4)
+    seed=[pose(old[0],0,2,2),pose(old[0],1,9,2),pose(old[1],0,2,9),pose(old[1],1,9,9)]
+    extra=make_kit('long',66,3)
     return old,seed,extra
 
 class DiagonalTests(unittest.TestCase):
@@ -56,6 +56,9 @@ class DiagonalTests(unittest.TestCase):
     def test_diagonal_fits_when_orthogonal_cannot(self):
         old,seed,extra=fixture();original=copy.deepcopy(seed)
         opts=dict(validate=certify,width_mm=W,height_mm=H,gap_mm=G,wall_seconds=5)
+        # Establish feasibility independently of the raster heuristic.
+        witness=seed+[dict(pose(extra,0,59,7),angle=135),dict(pose(extra,1,55,14),angle=135)]
+        self.assertTrue(certify(old+[extra],witness)[0]['ok'])
         direct,_=try_extend_one_complete_kit(old+[extra],seed,**opts)
         self.assertIsNone(direct)
         improved,reason=try_extend_one_complete_kit(old+[extra],seed,diagonal=True,**opts)
