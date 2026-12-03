@@ -59,3 +59,5 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d image_hash_lab -f docs/experiments/supabase-catalog-membership-test.sql
           test "$(psql -XAt -h 127.0.0.1 -U postgres -d image_hash_lab -c "SELECT to_regnamespace('membership_lab') IS NULL")" = t
+      - name: Verify application navigation integration and legacy guards
+        run: node docs/experiments/supabase-navigation-integration-test.mjs
