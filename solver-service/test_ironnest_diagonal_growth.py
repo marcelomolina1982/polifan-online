@@ -57,7 +57,7 @@ class DiagonalTests(unittest.TestCase):
         old,seed,extra=fixture();original=copy.deepcopy(seed)
         opts=dict(validate=certify,width_mm=W,height_mm=H,gap_mm=G,wall_seconds=5)
         # Establish feasibility independently of the raster heuristic.
-        witness=seed+[dict(pose(extra,0,59,7),angle=135),dict(pose(extra,1,55,14),angle=135)]
+        witness=seed+[dict(pose(extra,0,58,5),angle=135),dict(pose(extra,1,58,15),angle=135)]
         self.assertTrue(certify(old+[extra],witness)[0]['ok'])
         direct,_=try_extend_one_complete_kit(old+[extra],seed,**opts)
         self.assertIsNone(direct)
