@@ -1,9 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
 import { catalogImages } from './lib/catalogImages'
+import {createReadOnlyFetch} from './lib/localTrafficReadOnly.mjs'
 
 const SUPABASE_URL=import.meta.env.VITE_SUPABASE_URL
 const SUPABASE_KEY=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-const client=createClient(SUPABASE_URL,SUPABASE_KEY)
+const localPilot=import.meta.env.VITE_LOCAL_TRAFFIC_READONLY==='1'
+const client=createClient(SUPABASE_URL,SUPABASE_KEY,localPilot?{global:{fetch:createReadOnlyFetch(globalThis.fetch.bind(globalThis),SUPABASE_URL)},auth:{storageKey:'polifan-local-traffic-pilot-auth',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}:undefined)
 
 const APP_CACHE_KEY='polifan-app-cache'
 const EMERGENCY_CACHE_KEY='polifan-emergency-backup-v1'
