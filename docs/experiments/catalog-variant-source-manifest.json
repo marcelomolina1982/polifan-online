@@ -1,0 +1,1004 @@
+[
+  {
+    "product_id": "abejita",
+    "source_sha256": "98e9ff415e9c7cc1017e7c0e589218fafaec3f8d801d2f42da54b0a8fd8bdd86",
+    "mime": "image/webp",
+    "bytes": 12292
+  },
+  {
+    "product_id": "alien-toy-story",
+    "source_sha256": "68bf8af40a044c0e3bd17d3893367a94030dcf4e76e059b98fd971e207f92d5f",
+    "mime": "image/webp",
+    "bytes": 9390
+  },
+  {
+    "product_id": "alien-toy-story-con-luces",
+    "source_sha256": "4b31a14a7b0dec93d3cb8ae478166972f360c024c5ca8d2004819fbdaa4c43b8",
+    "mime": "image/webp",
+    "bytes": 9250
+  },
+  {
+    "product_id": "amigos-abrazo",
+    "source_sha256": "5c1570e01bcf55cfcf61ea1aac0f896db265496562952a53315d44222f297794",
+    "mime": "image/webp",
+    "bytes": 9542
+  },
+  {
+    "product_id": "arbol-navidad-mvjmjnia",
+    "source_sha256": "b651e245b43d64b2193fd825cc461dc54dfc04903eec87cdcf6b0d9380323754",
+    "mime": "image/jpeg",
+    "bytes": 333959
+  },
+  {
+    "product_id": "arcoiris",
+    "source_sha256": "ca12e4fda6c1eac6700ce5299fc0cf150c971fa2de7fdb07737869b03ee29cdf",
+    "mime": "image/webp",
+    "bytes": 8694
+  },
+  {
+    "product_id": "arg-3-estrellas-mt0yna09",
+    "source_sha256": "3028d4316ae8622e635d7f7c692b91cdcf11ba4fffbd907d744382cec1a509ee",
+    "mime": "image/jpeg",
+    "bytes": 131933
+  },
+  {
+    "product_id": "auto",
+    "source_sha256": "af166021674654d8e4c4d58c581163eea76ba0a31d1d2029159de20a5be525e3",
+    "mime": "image/webp",
+    "bytes": 9230
+  },
+  {
+    "product_id": "baby-yoda-msco91x1",
+    "source_sha256": "3d4c76a9d6904adbec96cbca8878e3cd80ea80e0b4e904e25d4891ace801078a",
+    "mime": "image/jpeg",
+    "bytes": 44121
+  },
+  {
+    "product_id": "bananitas-go-jelly-mwnt5nbg",
+    "source_sha256": "867ae78455ff7626620a7fb0df086494aa2be6783b9a232eb509b4290c545f7e",
+    "mime": "image/jpeg",
+    "bytes": 477368
+  },
+  {
+    "product_id": "billiken-gomitas-citricas-mvzc0rlh",
+    "source_sha256": "706bf34b894c03d53326df7dfd52dd4f59b4028b21c30f308ab87ab5033ddafa",
+    "mime": "image/jpeg",
+    "bytes": 488870
+  },
+  {
+    "product_id": "billiken-gomitas-frutales-mwo4xlgn",
+    "source_sha256": "357a2f239c358ec2bc989dcd01454704eaa78b85908a53cda4670772beb26ebe",
+    "mime": "image/jpeg",
+    "bytes": 542409
+  },
+  {
+    "product_id": "billiken-gomitas-redonditas-mvzc29ti",
+    "source_sha256": "b99065268cd9fae8e4ee1dde8091ccbcb88927ac8cd1c94001ba6f7bce467fe8",
+    "mime": "image/jpeg",
+    "bytes": 486893
+  },
+  {
+    "product_id": "billiken-gomitas-tutti-frutti-mwo4ywn3",
+    "source_sha256": "f1880b1249c56175d80747dee5f4fdf431add4f0917217e266b29eab81d703a3",
+    "mime": "image/jpeg",
+    "bytes": 560380
+  },
+  {
+    "product_id": "billiken-gomitas-yogurt-mwo502xd",
+    "source_sha256": "5ddef71c290cbba37b64f3d31b02933145742dc2540a86dcce65705211a95a64",
+    "mime": "image/jpeg",
+    "bytes": 491668
+  },
+  {
+    "product_id": "birrete-mvjmquqb",
+    "source_sha256": "3772484a9129590bbe0ee63da59c0a980c8526f75ac782d1484fbc8f20ceea9f",
+    "mime": "image/jpeg",
+    "bytes": 279235
+  },
+  {
+    "product_id": "bluey",
+    "source_sha256": "bcd7c2fa049dc10314b6584808ba2a3668658e58b6e8cc4812b8985887ad6c95",
+    "mime": "image/webp",
+    "bytes": 8158
+  },
+  {
+    "product_id": "boca",
+    "source_sha256": "3906146257f9fa13a37fa9547b9e0d370abae6dc7a43be1b48c5b53c48b6461d",
+    "mime": "image/webp",
+    "bytes": 8568
+  },
+  {
+    "product_id": "bola-navidad-mvjmmhb5",
+    "source_sha256": "9ff195571daaf37463155995b139ae281f571258e569d1823b5d0f53872cae36",
+    "mime": "image/jpeg",
+    "bytes": 311986
+  },
+  {
+    "product_id": "bota-navidad-mvjmhxxl",
+    "source_sha256": "f2cb8f2e54b42a9500b0c2359e63912546dbe7c9d91422c20a2cf2d90031dbae",
+    "mime": "image/jpeg",
+    "bytes": 345940
+  },
+  {
+    "product_id": "botella-feliz-2027-mvjmkv3u",
+    "source_sha256": "ff16a0a42a745ade68918fc0c50bbfde588de736cf4c99dd9af6b531ca1630ff",
+    "mime": "image/jpeg",
+    "bytes": 338118
+  },
+  {
+    "product_id": "botin",
+    "source_sha256": "227152a1a0a5e8e691431ba203365cf321c6020d0920f4632ad168b2b0943c44",
+    "mime": "image/webp",
+    "bytes": 8976
+  },
+  {
+    "product_id": "buho-msvxqozj",
+    "source_sha256": "f28d03c5b69c6ba77c08e9f26e8528bc374fe2d7621e53b57612d289cb84aef9",
+    "mime": "image/jpeg",
+    "bytes": 240527
+  },
+  {
+    "product_id": "bull-dog-ladrillitos-acidos-mwo4wc87",
+    "source_sha256": "ee384d89af5c2937e4c7a6af851e7a555015bafd22c7f35c997d4a375387e8c7",
+    "mime": "image/jpeg",
+    "bytes": 612782
+  },
+  {
+    "product_id": "bull-dog-regaliz-frambuesa-acida-mvzb0you",
+    "source_sha256": "5e63cf972675ccc987be03758bf4c29886055152dbd692d87d692fb3383af3c6",
+    "mime": "image/jpeg",
+    "bytes": 485777
+  },
+  {
+    "product_id": "bull-dog-regaliz-ladrillitos-mwns2gf8",
+    "source_sha256": "267a9ff98b1c5c709a72dae93e7fc13d88f55147b50eb26691bdf5f8b2b64e46",
+    "mime": "image/jpeg",
+    "bytes": 524141
+  },
+  {
+    "product_id": "bull-dog-regaliz-sandia-acida-mvzb3hrt",
+    "source_sha256": "efc4a34e6111bab9d1b9cb97a9f4682815151ab2abc1e8ccec09042ff98d3bb5",
+    "mime": "image/jpeg",
+    "bytes": 404181
+  },
+  {
+    "product_id": "bull-dog-regalizfrutilla-acida-mvzb4j4l",
+    "source_sha256": "cf5f044253de2f999716dde1bcf22dfee185120334ef199298f3275e12007abe",
+    "mime": "image/jpeg",
+    "bytes": 433131
+  },
+  {
+    "product_id": "buzz-lightyear-toy-story",
+    "source_sha256": "1a85b1e67ecf9276c6eab0392009164b163c74c486978b57745c9a552ecabf35",
+    "mime": "image/webp",
+    "bytes": 10530
+  },
+  {
+    "product_id": "caballo",
+    "source_sha256": "b81e2cab4b33c65db5456df7b41ed3b964ac6984610e723d7a3de70fa6734436",
+    "mime": "image/webp",
+    "bytes": 9322
+  },
+  {
+    "product_id": "caballo-toy-story",
+    "source_sha256": "2e1043c01d17b22c029da91677052b9458a4b76517216b70f52f95f834d83215",
+    "mime": "image/webp",
+    "bytes": 10936
+  },
+  {
+    "product_id": "calabaza-halloween-mubtw2bo",
+    "source_sha256": "3b288956a3e3a7402ab7ed2649930368a9f38a0a082f3769f175dd819a0a818e",
+    "mime": "image/jpeg",
+    "bytes": 167435
+  },
+  {
+    "product_id": "camara-fotos-mt0zuex6",
+    "source_sha256": "00c848be56d8befa560e0907e4c122f5b39988e9acd7c210f5ac9d8e52c31b59",
+    "mime": "image/jpeg",
+    "bytes": 230046
+  },
+  {
+    "product_id": "camiseta",
+    "source_sha256": "b4fd78a5ad33ef777e344cb87eaec2bb364af8c8e27ce9cce2ef5ee66d401633",
+    "mime": "image/webp",
+    "bytes": 8396
+  },
+  {
+    "product_id": "camiseta-messi-mt0yly9u",
+    "source_sha256": "c3fa24edd03c9178d9f82b31189350565adfe038701d3eafa683018b363cd120",
+    "mime": "image/jpeg",
+    "bytes": 129373
+  },
+  {
+    "product_id": "capibara-mubu7dx8",
+    "source_sha256": "ef844d773306b5d94e7339a4ae5bddb7d975137a079cd9f30c724262cc6e9a5b",
+    "mime": "image/jpeg",
+    "bytes": 121075
+  },
+  {
+    "product_id": "captus-mt0yzg7u",
+    "source_sha256": "10cebc5886277f1b4d590df2c2c1c56456b235f4785f348a1d8a757bbf557c2c",
+    "mime": "image/jpeg",
+    "bytes": 115700
+  },
+  {
+    "product_id": "cara-de-papa-toy-story",
+    "source_sha256": "d5a476978f875ff37a704bf024269cad23aef8ee044b4dac458e1737c05269ce",
+    "mime": "image/webp",
+    "bytes": 9966
+  },
+  {
+    "product_id": "caramelo",
+    "source_sha256": "ca6f5fb262481f22b028522f3631f3cea606e86262b2af462854d08be4b78680",
+    "mime": "image/webp",
+    "bytes": 10200
+  },
+  {
+    "product_id": "cars-mscoher8",
+    "source_sha256": "ad57947c21833895d0ece74724b105aa05a3549e80f858d61ccb95cad172a67d",
+    "mime": "image/jpeg",
+    "bytes": 42328
+  },
+  {
+    "product_id": "cartera-maquillaje-mt0z90dm",
+    "source_sha256": "bdce688283ed7496f4124a69ba5dd7ecbe7d1c793ef152194cbab5fa70df76a5",
+    "mime": "image/jpeg",
+    "bytes": 99036
+  },
+  {
+    "product_id": "cartera-mubudfg4",
+    "source_sha256": "bb454e227ca7b98ca74da622178c38f51e84d69209460ffdc6cb38a44e2742e2",
+    "mime": "image/jpeg",
+    "bytes": 107087
+  },
+  {
+    "product_id": "chanchito",
+    "source_sha256": "da6f2e17ecaa70281e8fa1febaad6a927221388a3b97f0d944bb405ef68cead8",
+    "mime": "image/webp",
+    "bytes": 9184
+  },
+  {
+    "product_id": "chase-paw-patrol",
+    "source_sha256": "93250026178c88f46f66997df7fa5089feb985787c22f2dcf1f7f8156e0b613e",
+    "mime": "image/webp",
+    "bytes": 8952
+  },
+  {
+    "product_id": "chocolart-mani-semi-amargo-mvzcsr3r",
+    "source_sha256": "011e590d7a325ecf75a302eb5cb6f6464dfc83b4bd1d50d4aaa6a3cff29550c3",
+    "mime": "image/jpeg",
+    "bytes": 404958
+  },
+  {
+    "product_id": "chopp",
+    "source_sha256": "39fe2cd525cb612b78bc0460c99dfca32fae33af267c3e9eb8b41bcfb74add18",
+    "mime": "image/webp",
+    "bytes": 8288
+  },
+  {
+    "product_id": "copa-del-mundo",
+    "source_sha256": "bdbaafd3a74decbe1da73569d16934bb35c2b37277e89de5a384186b39f2e611",
+    "mime": "image/webp",
+    "bytes": 8210
+  },
+  {
+    "product_id": "corazon",
+    "source_sha256": "556df242890f772a690beb8111435b9d9d0b7f1a34d14563d03d6183ba309e52",
+    "mime": "image/webp",
+    "bytes": 9272
+  },
+  {
+    "product_id": "corazon-con-division",
+    "source_sha256": "6e811aa4f7da4871ac3d32213f9fd5567200f098f3e67f72b026ad900791bd29",
+    "mime": "image/webp",
+    "bytes": 9028
+  },
+  {
+    "product_id": "corazon-mama-msvxf2e0",
+    "source_sha256": "2bbf031b461b0bd470473191f636b9817b42dc43cc03a5b75db648eca1a98dc6",
+    "mime": "image/jpeg",
+    "bytes": 279938
+  },
+  {
+    "product_id": "corazon-profe-mtp7ip9k",
+    "source_sha256": "2326f7ddfc40b432030a08c8a29a1127c4698b74cbba42c4cac3f95c9f17b2b7",
+    "mime": "image/jpeg",
+    "bytes": 317601
+  },
+  {
+    "product_id": "corazon-seno-msvxngq7",
+    "source_sha256": "58dae82f66054a9dcd56614f5cc8af0c9cfc39923eb060ab7654deb56f20c9e2",
+    "mime": "image/jpeg",
+    "bytes": 275962
+  },
+  {
+    "product_id": "dino",
+    "source_sha256": "124e4835d20e9fabea30cd577ea0741896584341dfcf98c535ba2550706ade0c",
+    "mime": "image/webp",
+    "bytes": 8562
+  },
+  {
+    "product_id": "dino-corazon",
+    "source_sha256": "193bedbd7a9973f89d429e52cc58dc9ba97d27adfb1c16e1919eeee501c7752a",
+    "mime": "image/webp",
+    "bytes": 7984
+  },
+  {
+    "product_id": "diploma-mvjmp7kp",
+    "source_sha256": "cecd384d2bdd07a2aedba40d10f1fe3a65d52844f9e938b655d8b10f2f6e2b2f",
+    "mime": "image/jpeg",
+    "bytes": 261955
+  },
+  {
+    "product_id": "escudo-afa-mt0yv5wp",
+    "source_sha256": "dec1f2252554abbd163be4cf0a4b2c8750cc901452d37b9074d5014269fd9ebd",
+    "mime": "image/jpeg",
+    "bytes": 136668
+  },
+  {
+    "product_id": "escudo-boca-jr",
+    "source_sha256": "0040d33f9f09124373cd51613888bf6f89132eea23df8a2c74bee3d2a5215e58",
+    "mime": "image/webp",
+    "bytes": 9756
+  },
+  {
+    "product_id": "escudo-platense-mwjvgrjz",
+    "source_sha256": "141d82b1f73b310d5996b0a01c37bf401e1ac99e42c94e863473b871a92e1ac8",
+    "mime": "image/jpeg",
+    "bytes": 260511
+  },
+  {
+    "product_id": "escudo-racing",
+    "source_sha256": "3eb87d143612cb9f2f6c16ee7365a0c5e121092b34f698eeccbcba61d1ead8da",
+    "mime": "image/webp",
+    "bytes": 9084
+  },
+  {
+    "product_id": "escudo-river-plate",
+    "source_sha256": "555e8796787b768ec07e183ec00b034d204461bb20725b2c296a22310fbdba6c",
+    "mime": "image/webp",
+    "bytes": 11208
+  },
+  {
+    "product_id": "fantasma-1-mubtsk4c",
+    "source_sha256": "9d31b3992f888cd60a40fab17b6c8ef08ca64d0a34f438deea3d351d38ef66a3",
+    "mime": "image/jpeg",
+    "bytes": 214072
+  },
+  {
+    "product_id": "fantasma-2-mubtyfoj",
+    "source_sha256": "b37e41a25c757c106a841a4ed49fe92e34f22a9d10c805a5068b58b77d317d1a",
+    "mime": "image/jpeg",
+    "bytes": 191857
+  },
+  {
+    "product_id": "feliz-2027-mvjmbzne",
+    "source_sha256": "7ddf39d41c3b6263e36c1febf4acf97fa940f0d0a07012b0761195b695501c86",
+    "mime": "image/jpeg",
+    "bytes": 346610
+  },
+  {
+    "product_id": "feliz-dia-ma-mtyvwuk1",
+    "source_sha256": "fa389a75fc9f7d35a84cd745b522e1b79ea79e8dad205e746531d9ea1abf6b7b",
+    "mime": "image/jpeg",
+    "bytes": 326530
+  },
+  {
+    "product_id": "feliz-dia-msp8w8yd",
+    "source_sha256": "b6a2bbad022398c5cdb0f2b849202b1aa7cf3a4830ff7525f19531562721614b",
+    "mime": "image/jpeg",
+    "bytes": 267216
+  },
+  {
+    "product_id": "flor-cerezo-msp90vk5",
+    "source_sha256": "d5eab1fc64caf0c9a8ea460ddc05df152fe198c9720d016caaa26fad0d347d0a",
+    "mime": "image/jpeg",
+    "bytes": 74218
+  },
+  {
+    "product_id": "flor-con-tallo",
+    "source_sha256": "71b09994a417e73f1d30c424ba8c0557351260ec5ca01727bc6b43b11027361c",
+    "mime": "image/webp",
+    "bytes": 7896
+  },
+  {
+    "product_id": "flor-simple",
+    "source_sha256": "e226dc1cd3d32299fd230e980f381135aeafebe61791de981887d47dd5683151",
+    "mime": "image/webp",
+    "bytes": 7920
+  },
+  {
+    "product_id": "frutikiss-go-jelly-mwnruwlr",
+    "source_sha256": "403cb3cad5ab0455dc80abd4b2cd30f6cbaceac435ee46d1e2b759ddfb1e69bd",
+    "mime": "image/jpeg",
+    "bytes": 536881
+  },
+  {
+    "product_id": "gallina",
+    "source_sha256": "6c3393661d6a0801e39b1ecbc2000bc95b2925796bff62f705193e3171c1bb41",
+    "mime": "image/webp",
+    "bytes": 7420
+  },
+  {
+    "product_id": "garrapinada-plenario-mvzdups6",
+    "source_sha256": "961e8eab5426ba78f1de3185c708662822c49d20d2d207b7e8844090ed45f904",
+    "mime": "image/jpeg",
+    "bytes": 429699
+  },
+  {
+    "product_id": "gato",
+    "source_sha256": "eb38e20f06a9d906a6a5935344ec06427a3efefe51fc5160ed9eff1cf315945d",
+    "mime": "image/webp",
+    "bytes": 8696
+  },
+  {
+    "product_id": "goku-msco76u8",
+    "source_sha256": "d0db5c8146f21d3ab8a95f9df90ed63980830bfc46c7fb19f05cbd03e63a3eb5",
+    "mime": "image/jpeg",
+    "bytes": 50422
+  },
+  {
+    "product_id": "gomitas-docile-mix-dulce-acido-mvzbycyf",
+    "source_sha256": "947011f3bf5f6bd18bb5189db71c700da519628da4cdc5283084f8e0a3b475df",
+    "mime": "image/jpeg",
+    "bytes": 471307
+  },
+  {
+    "product_id": "gorra-mubu9rhg",
+    "source_sha256": "1d3b3539573671d73fcd3306d1dbc73c83d62dbd9e21fc39d81650b9bc4030b6",
+    "mime": "image/jpeg",
+    "bytes": 129018
+  },
+  {
+    "product_id": "gorro-de-bruja-mubtid1e",
+    "source_sha256": "3a95b01c151c19494c8a1efd50f3f9c7b7563ed1584e7df68398cccda03577b6",
+    "mime": "image/jpeg",
+    "bytes": 204800
+  },
+  {
+    "product_id": "gracias-palabra-mscow959",
+    "source_sha256": "d51a0d226a01edb22938be22755a6e3644a7a5db674411b0d4339b719db468d5",
+    "mime": "image/jpeg",
+    "bytes": 40901
+  },
+  {
+    "product_id": "guitarra-mubufkib",
+    "source_sha256": "6d15cdcbe57b714ec64a03421a7045a925c9386c7cece1897b61f002006b9a7c",
+    "mime": "image/jpeg",
+    "bytes": 166507
+  },
+  {
+    "product_id": "infinito-amigos",
+    "source_sha256": "304134ce0f7b4b67834e6d613130be8004fac4a2e1da2ba9942100253f1f829c",
+    "mime": "image/webp",
+    "bytes": 9484
+  },
+  {
+    "product_id": "infinito-mama-mscox2rs",
+    "source_sha256": "dd06dca3614e9da0b3328481dc29a17e1d8ab2e5c6afce8a04c4da82b7f4cc30",
+    "mime": "image/jpeg",
+    "bytes": 39926
+  },
+  {
+    "product_id": "jessie-toy-story",
+    "source_sha256": "209091cd4cf7e36482c9bdc5a04f646b75c1f4acf013c61659b4b5ea3bd52c29",
+    "mime": "image/webp",
+    "bytes": 8544
+  },
+  {
+    "product_id": "joystick-mscoineh",
+    "source_sha256": "89f06eaf6872c6359827efabde3c4e92bc7fc4fda95b383a40b3025b85575c41",
+    "mime": "image/jpeg",
+    "bytes": 45673
+  },
+  {
+    "product_id": "kitty",
+    "source_sha256": "b64829b2e7006c4299057f421f3e431c27b5189e626a616af046eaf045a32aa8",
+    "mime": "image/webp",
+    "bytes": 7416
+  },
+  {
+    "product_id": "kuromi",
+    "source_sha256": "1dd10c452569d050d2cba6e9c17754ce5ed19ccfd79a2016cba712052856221e",
+    "mime": "image/webp",
+    "bytes": 10686
+  },
+  {
+    "product_id": "lapiz-labial-mt0ytgep",
+    "source_sha256": "f87968e71ff4b26b4d2e260ace66f50266f229a5f987e35dc7765a3690ea19a7",
+    "mime": "image/jpeg",
+    "bytes": 101019
+  },
+  {
+    "product_id": "lapiz-msp8sy1y",
+    "source_sha256": "8a2ce6f002a6ba9a3983192489340114d12c8a4576013177d31915b9954358aa",
+    "mime": "image/jpeg",
+    "bytes": 63347
+  },
+  {
+    "product_id": "letra-a",
+    "source_sha256": "731a085d428e49225f1c9a3186e4a624d62c9fa9a2955dbf7c388bb6edde8c9e",
+    "mime": "image/webp",
+    "bytes": 7096
+  },
+  {
+    "product_id": "letra-c",
+    "source_sha256": "24e886ec08efe9b3439352f333800ffe6cea1292ba984926ec6bccac02f43751",
+    "mime": "image/webp",
+    "bytes": 8024
+  },
+  {
+    "product_id": "mama-borde-corazon-mtyvvlqi",
+    "source_sha256": "99e905772d28ba0261a13ca254e51224f72bf2727476501efa2031f9b0217a37",
+    "mime": "image/jpeg",
+    "bytes": 284323
+  },
+  {
+    "product_id": "manos-mickey-corazon-msvxbe80",
+    "source_sha256": "f9b7c441cf6a785fff1a4a8205fb2fa1c929b0ad5edd8f9f06ee09676a22a327",
+    "mime": "image/jpeg",
+    "bytes": 248757
+  },
+  {
+    "product_id": "mantecol-clasico-111gr-mvzcpv9p",
+    "source_sha256": "a72e9c30d5899e5b0cae20291176c10a2aadbd8563a2efb9f20ee04cd242e3d7",
+    "mime": "image/jpeg",
+    "bytes": 270576
+  },
+  {
+    "product_id": "mantecol-clasico-250gr-mvzco3z6",
+    "source_sha256": "f3abb9bffd0b5d36297e3a15a34e72f27df8b12b6bcc2bb30c99e3c8c9089d4d",
+    "mime": "image/jpeg",
+    "bytes": 282760
+  },
+  {
+    "product_id": "manzana",
+    "source_sha256": "43c07797aba5f4878f3b785d1f040aa9c1ce71e6dfd85efea35185ea3d323fc6",
+    "mime": "image/webp",
+    "bytes": 9876
+  },
+  {
+    "product_id": "marciano-toy-story-msvynpv1",
+    "source_sha256": "c1f330dbc2d5a88264e745fcf954249579fdc60a492e7ea3bb90190265333957",
+    "mime": "image/jpeg",
+    "bytes": 243867
+  },
+  {
+    "product_id": "margarita-msp8xgkt",
+    "source_sha256": "ea7d2b5901723c20b3dc00ab57ce59aaa509a1499dc67444884a1909f4d3e825",
+    "mime": "image/jpeg",
+    "bytes": 68254
+  },
+  {
+    "product_id": "mario-bros-mscod7o7",
+    "source_sha256": "a32c1f09620df09d481a4f35c3d20933e6dcca10fee9de16cabdeafbe1474cd4",
+    "mime": "image/jpeg",
+    "bytes": 44478
+  },
+  {
+    "product_id": "mariposa",
+    "source_sha256": "f719b37232efce52960db151ff95ddf0dfd8a92e22b48e321c778085049c64c4",
+    "mime": "image/webp",
+    "bytes": 8494
+  },
+  {
+    "product_id": "mariposa-con-division",
+    "source_sha256": "4a7cc730dbade4f2415a56a33ef72865b6a91fc9d1f53247a056c7b2493a09a8",
+    "mime": "image/webp",
+    "bytes": 8024
+  },
+  {
+    "product_id": "mate",
+    "source_sha256": "fc838646a7305f3f32843fd88d2fc6b5a3316c3b72e74a5374a064dac4a1b383",
+    "mime": "image/webp",
+    "bytes": 6206
+  },
+  {
+    "product_id": "mate-con-division-mt5v70rr",
+    "source_sha256": "e65ab66a14ebf5f33af7a58f72632763f02c44ea9440c66bd4ecfbd12e4ef6cf",
+    "mime": "image/jpeg",
+    "bytes": 216855
+  },
+  {
+    "product_id": "mate-yuyero-mspzbfbb",
+    "source_sha256": "7a8db0b3d60425127b7d9c8e2b14233c98208c36218f6b91addcb57ccf4ef091",
+    "mime": "image/jpeg",
+    "bytes": 252252
+  },
+  {
+    "product_id": "messi-mtp8370n",
+    "source_sha256": "4b301535e6cd2c1c3d4e196181510bcc34d6732f25c86e5b844f24a1f5a8939a",
+    "mime": "image/jpeg",
+    "bytes": 238623
+  },
+  {
+    "product_id": "mickey-mouse",
+    "source_sha256": "62585928f2d1934126992bd6f9a7dc7b7d23de09d21d73414af5f08c82c4277f",
+    "mime": "image/webp",
+    "bytes": 9398
+  },
+  {
+    "product_id": "minion",
+    "source_sha256": "41b0c6a3ffb2637768d92cf1affd7ef158625cb7904b39fea2978a84e281c741",
+    "mime": "image/webp",
+    "bytes": 10478
+  },
+  {
+    "product_id": "minnie-mouse",
+    "source_sha256": "04fcae9cc8aa4d00b2d6bffb09be1a8ce3bccc84875a425ad8e9bb551ec82b3f",
+    "mime": "image/webp",
+    "bytes": 10672
+  },
+  {
+    "product_id": "mis-15-con-luz",
+    "source_sha256": "a4be34306321b0a73fa32a8b9083dfd32bd72e59b8c253cf012b64d76fd9f742",
+    "mime": "image/webp",
+    "bytes": 13966
+  },
+  {
+    "product_id": "miss-mtp7nsbj",
+    "source_sha256": "cfd9e5007226ae7a1e658b8b5a4ee6d840fc72a8ac0eb77f84c6b93eba02096b",
+    "mime": "image/jpeg",
+    "bytes": 250238
+  },
+  {
+    "product_id": "mogul-extreme-ladrillos-mvzbrt92",
+    "source_sha256": "7ed48c942fed3e85303cbc5492d4a764ae6328ace99e4477ef46f32cf79aee2e",
+    "mime": "image/jpeg",
+    "bytes": 512743
+  },
+  {
+    "product_id": "mogul-frutillas-y-crema-mwo4ry00",
+    "source_sha256": "1a6d86464158463b94b9604a32dd8e937f62b65535931ae06e3ad6c218255353",
+    "mime": "image/jpeg",
+    "bytes": 628051
+  },
+  {
+    "product_id": "mono-mtp94cfa",
+    "source_sha256": "8c68af84f4b89719ccfe06ed642ceaaa7456e711a0891d9dd39ef5f6fda4aa80",
+    "mime": "image/jpeg",
+    "bytes": 291519
+  },
+  {
+    "product_id": "moritas-go-jelly-mwnrx3yk",
+    "source_sha256": "94a40076eb1fa59bb9f02f55975ff6f040e382ab82dec14b21a4e1aebc169f1c",
+    "mime": "image/jpeg",
+    "bytes": 509383
+  },
+  {
+    "product_id": "nombre-con-luz-de-15-cm",
+    "source_sha256": "ce34f592f430757544d470c79cdd8b1ffda3486335ee4b877a8ce05ecb015594",
+    "mime": "image/webp",
+    "bytes": 13328
+  },
+  {
+    "product_id": "nombre-con-luz-de-20-cm",
+    "source_sha256": "cf03df31a9d3935292f03f767221213761e2a13108548c1c8f87edfa0e122452",
+    "mime": "image/webp",
+    "bytes": 13166
+  },
+  {
+    "product_id": "nombre-con-luz-de-30-cm",
+    "source_sha256": "68d9bd02004376d1540a2b18d9109320047ffec3a1ca44bc59d1767a19e6232c",
+    "mime": "image/webp",
+    "bytes": 11916
+  },
+  {
+    "product_id": "numero-18",
+    "source_sha256": "395110d8ec1a2d493d86674f509ef774fc7aeb47529cce2284467ba46df2a23f",
+    "mime": "image/webp",
+    "bytes": 6290
+  },
+  {
+    "product_id": "olla-de-bruja-mubtodza",
+    "source_sha256": "dd7e9a34bab5de1dc2152a63a61c59644509bd997575d5a2a95db24ac603d823",
+    "mime": "image/jpeg",
+    "bytes": 197066
+  },
+  {
+    "product_id": "osito",
+    "source_sha256": "14857604ab407c525b849463744dd4714c5f7efffdee40cb72d3ccc17d1109e3",
+    "mime": "image/webp",
+    "bytes": 8398
+  },
+  {
+    "product_id": "oveja",
+    "source_sha256": "07fe72bbdc34aa9a048f8e28bd029cb60d0be4e469dc1fb9a999d7c5e8700cab",
+    "mime": "image/webp",
+    "bytes": 8504
+  },
+  {
+    "product_id": "palabra-mama",
+    "source_sha256": "74452e5846659e79c3a9b9646d30bd08e2b737b2ddd12f2dad0b0b790e3fb4cb",
+    "mime": "image/webp",
+    "bytes": 9680
+  },
+  {
+    "product_id": "palabra-mama-cursiva-mscoyheq",
+    "source_sha256": "2a3d31b572e3fc74120625f742863a842a3962a2a21ecf06133efd89af26324d",
+    "mime": "image/jpeg",
+    "bytes": 41761
+  },
+  {
+    "product_id": "palabra-papa",
+    "source_sha256": "d6c3ba3a7fc4610f75ebf01b1ef12938db76e741e98c06e22ba204318b3d6d77",
+    "mime": "image/webp",
+    "bytes": 8108
+  },
+  {
+    "product_id": "pan-dulce-fantoche-con-chocolate-mvzc6mjz",
+    "source_sha256": "f3ef36278fb780361f999e5df87bcf677a74a7eaeed3e20cf0ccc7ceabb998b1",
+    "mime": "image/jpeg",
+    "bytes": 529142
+  },
+  {
+    "product_id": "pan-dulce-fantoche-con-frutas-mvzc56dm",
+    "source_sha256": "18f16f29a6177d1bc58e7572bf11640bdd995215ad4e16fe188710436d0f5c75",
+    "mime": "image/jpeg",
+    "bytes": 550179
+  },
+  {
+    "product_id": "pan-dulce-fantoche-marmolado-mvzc8j66",
+    "source_sha256": "39fe051dd773613d0934d4ad87a0ffe45ff9a8687bcfcd8abf16251ab0d198dc",
+    "mime": "image/jpeg",
+    "bytes": 511295
+  },
+  {
+    "product_id": "pato",
+    "source_sha256": "0013b203c59150f4ceccc205d8308eaaefa21399be527bb9e1835041180f55d4",
+    "mime": "image/webp",
+    "bytes": 7246
+  },
+  {
+    "product_id": "pelota",
+    "source_sha256": "82e3f01bb16bab01d8821dd4218d81251899d886469318435f523bf95342d0dc",
+    "mime": "image/webp",
+    "bytes": 7836
+  },
+  {
+    "product_id": "perro-salchicha",
+    "source_sha256": "eb368e5db1e97263dfdb1773ca4215f88d1498a2fc5c1ef30ed5d6df7063ebc7",
+    "mime": "image/webp",
+    "bytes": 8504
+  },
+  {
+    "product_id": "picada",
+    "source_sha256": "b54644bb77dddbde401d1817fce333c7e91df7ee7a28eff03617b02e5f36c3a4",
+    "mime": "image/webp",
+    "bytes": 7544
+  },
+  {
+    "product_id": "plin-plin",
+    "source_sha256": "00e40dc15cbae29d70ef28b4520986d2a35788272e45ad09039e000b3a235125",
+    "mime": "image/webp",
+    "bytes": 11592
+  },
+  {
+    "product_id": "profe-mtp93hf2",
+    "source_sha256": "113b7136a3954f81d29ea8dff0141aa06c05c897824c5fb8822e918f9494b2d5",
+    "mime": "image/jpeg",
+    "bytes": 220896
+  },
+  {
+    "product_id": "ramo-mtp7dzq7",
+    "source_sha256": "819b7c7813cc508f88ff713cec2561b8cb8697d890018fafcd01fce4d470c9c5",
+    "mime": "image/jpeg",
+    "bytes": 227955
+  },
+  {
+    "product_id": "reno-navidad-mvjmnnjl",
+    "source_sha256": "39d4d314920e009c1958c375b833acba73eef08af6b4d574bf5a3c8ff4c47257",
+    "mime": "image/jpeg",
+    "bytes": 311771
+  },
+  {
+    "product_id": "rollo-de-film-mw0l7wfu",
+    "source_sha256": "70f5b47ed4ddf85b5301dda31ad5fdf0b24557e61b86aa18a6993044a089edd4",
+    "mime": "image/jpeg",
+    "bytes": 154178
+  },
+  {
+    "product_id": "rompecabeza-corazon",
+    "source_sha256": "dc09e74ae13254a862be32ace9d734a5690a1ff98a43ca2a693e8800c1f0a64a",
+    "mime": "image/webp",
+    "bytes": 9416
+  },
+  {
+    "product_id": "rosa",
+    "source_sha256": "5795f3e83d9a6983fdfe4ceb29e302bcf88e8a239e4b88d680f1a0949ecf239e",
+    "mime": "image/webp",
+    "bytes": 7912
+  },
+  {
+    "product_id": "rumi-guerreras-kpop",
+    "source_sha256": "c8fabc74f0cd9d66f203282cd04ef9a9f113f4160f24e76edf86c1642bedc76c",
+    "mime": "image/webp",
+    "bytes": 8854
+  },
+  {
+    "product_id": "seno-msp8u2wu",
+    "source_sha256": "a867f884549abbbb4f8d218538960051c9647ae3b2f08228b586b2b74d01c46d",
+    "mime": "image/jpeg",
+    "bytes": 67141
+  },
+  {
+    "product_id": "skye-paw-patrol",
+    "source_sha256": "328a82845815803da300ff5e74503ded81edac3ee56e556634acf22865d7d002",
+    "mime": "image/webp",
+    "bytes": 9226
+  },
+  {
+    "product_id": "snoopy-mubu4bgc",
+    "source_sha256": "cb072c6d4b66e43cb97b9f4b8a9e86d4fb495750363ffe9bd5c1a6ce70fe5f15",
+    "mime": "image/jpeg",
+    "bytes": 153711
+  },
+  {
+    "product_id": "sonic",
+    "source_sha256": "97ecf3a2a14d318dffafe9d3897d5f8332fb4087a1b42eba50f8a53ac00993c2",
+    "mime": "image/webp",
+    "bytes": 9834
+  },
+  {
+    "product_id": "spiderman",
+    "source_sha256": "a9f2595fba051c8f7112044a2f1c57f1f11466f2c64912cb50e3e5d5fa47ce4a",
+    "mime": "image/webp",
+    "bytes": 10954
+  },
+  {
+    "product_id": "spiderman-con-luces",
+    "source_sha256": "3fae86555f908775564cc4e1238f33b68db273cb6225a1ac4004fd17da1a7167",
+    "mime": "image/webp",
+    "bytes": 9232
+  },
+  {
+    "product_id": "stitch-cara",
+    "source_sha256": "d40719a7b394d4acd380fcc1867808c253dd82300ef5f0aa8ef75d05a4e9830f",
+    "mime": "image/webp",
+    "bytes": 4448
+  },
+  {
+    "product_id": "stitch-cara-con-luces",
+    "source_sha256": "73fd09914cc108fdcdeacab40a22b91a806b3688a271e5b776ed10438a92256b",
+    "mime": "image/webp",
+    "bytes": 9254
+  },
+  {
+    "product_id": "stitch-entero",
+    "source_sha256": "7428639720959c8002907397999d4fc4afdd116b1965cc1d4595f11fb66ffc46",
+    "mime": "image/webp",
+    "bytes": 5968
+  },
+  {
+    "product_id": "taza-msp8r1lq",
+    "source_sha256": "e0fec7df61466aa67b56d36ad84bceed3cb59cc8edc64c687ef0a7bdc084ddd8",
+    "mime": "image/jpeg",
+    "bytes": 65195
+  },
+  {
+    "product_id": "te-amo",
+    "source_sha256": "74171418c288d5c50de442ae638e85fc10595b98947a3317339b4355548ad660",
+    "mime": "image/webp",
+    "bytes": 10190
+  },
+  {
+    "product_id": "tenedor-toy-story",
+    "source_sha256": "4fd20a557c27d6b0168b5988458f274f99d13fff12fc5afb5862bedbd7c4af23",
+    "mime": "image/webp",
+    "bytes": 10128
+  },
+  {
+    "product_id": "tenedor-toy-story-con-luces",
+    "source_sha256": "9cfcbc860a1b0730e89b92c5f4024a196330ec8121598307b8691dd4a54a177e",
+    "mime": "image/webp",
+    "bytes": 8234
+  },
+  {
+    "product_id": "tnt-sour-blocks-mwnt9m24",
+    "source_sha256": "0ea9f8efbd2c3e8bf3a99f38edd36d6838ada2d8a3d002d48b395bced4afbe18",
+    "mime": "image/jpeg",
+    "bytes": 562314
+  },
+  {
+    "product_id": "tortuga-ninja",
+    "source_sha256": "3f0e8b8ac2b91ffa2d082ccda6426f8d719dced1416e4f49e994ec5a4b94c436",
+    "mime": "image/webp",
+    "bytes": 9600
+  },
+  {
+    "product_id": "unicornio",
+    "source_sha256": "ea4ff1f8046f033f532cd203be035631765b525edfe133f010fcf3b96dec293d",
+    "mime": "image/webp",
+    "bytes": 9328
+  },
+  {
+    "product_id": "vaca",
+    "source_sha256": "a82df129cdd42fe9db000fc24381519cd253551efdae4fc8456fabd6846ae339",
+    "mime": "image/webp",
+    "bytes": 7976
+  },
+  {
+    "product_id": "vampiro-mubtlamh",
+    "source_sha256": "9c811a846a4520dc079d532c7f8584746bad63c7fced8fc645cdd484cb06fc98",
+    "mime": "image/jpeg",
+    "bytes": 200606
+  },
+  {
+    "product_id": "vaso-cafe-mt0zcveq",
+    "source_sha256": "833c926790fe2c4210ceaf08bd4d1b0c66fe62e5b3c8caf442863fbae231cd30",
+    "mime": "image/jpeg",
+    "bytes": 125802
+  },
+  {
+    "product_id": "winnie-pooh-corazon-mubuiteb",
+    "source_sha256": "d4ffb2dcb5be0ac74081be3c8926807a6b9c4c84ee591806e2bb2b817c793669",
+    "mime": "image/jpeg",
+    "bytes": 128561
+  },
+  {
+    "product_id": "woody-toy-story",
+    "source_sha256": "a3c7165603df4b84beac6b1f5c1c59f9499f776759ce844cff7a6a08324ba3cc",
+    "mime": "image/webp",
+    "bytes": 11402
+  },
+  {
+    "product_id": "yummy-botellitas-mvzaqqn6",
+    "source_sha256": "657ab6663578e69ac5dbfc568cea1992db15153f73c008f7fd38570bfee1ee14",
+    "mime": "image/jpeg",
+    "bytes": 458306
+  },
+  {
+    "product_id": "yummy-dientes-mvzaun0c",
+    "source_sha256": "7ca0fc18650b2e9612986cdffa90fb33126085c1849e466c807ea43eb1a63a95",
+    "mime": "image/jpeg",
+    "bytes": 394732
+  },
+  {
+    "product_id": "yummy-huevo-frito-mwnscfkm",
+    "source_sha256": "37c0d77be8b2c6383f32b23f39d97c6ada51bce1651980e28b059c8faa3d869b",
+    "mime": "image/jpeg",
+    "bytes": 387079
+  },
+  {
+    "product_id": "yummy-moritas-mvzbtfme",
+    "source_sha256": "9ab23431ff43cc896a9767d1c3ef6c48b2525bcc6b773b82b6104e58aec523e0",
+    "mime": "image/jpeg",
+    "bytes": 420150
+  },
+  {
+    "product_id": "yummy-ositos-acidos-mvzb8y44",
+    "source_sha256": "30a98beece3d2c326550a233735fb211e0a132650bf76068e3f20ef14e550cbd",
+    "mime": "image/jpeg",
+    "bytes": 514011
+  },
+  {
+    "product_id": "yummy-ositos-mvzabfmi",
+    "source_sha256": "6b46a10d1f9c7efca7ec179d44c2e3fda47a93d4411273de6704d15aa26d711c",
+    "mime": "image/jpeg",
+    "bytes": 419096
+  },
+  {
+    "product_id": "yummy-sandia-mwnrgjlq",
+    "source_sha256": "4dbe52b9a674dd70727a2bb266c8766dca29edb42856593dffa59442b7717021",
+    "mime": "image/jpeg",
+    "bytes": 499454
+  },
+  {
+    "product_id": "yummy-sapito-mwo4ozkl",
+    "source_sha256": "d409787eed77ecc7f51a72583280815153c2a802781887b255bbb6c7665f32b5",
+    "mime": "image/jpeg",
+    "bytes": 441654
+  },
+  {
+    "product_id": "yummy-tiburones-mwo4q6fa",
+    "source_sha256": "af4722df34b7eca9e09349fa157e76486688bf0474d043a331e423a483004c82",
+    "mime": "image/jpeg",
+    "bytes": 509735
+  },
+  {
+    "product_id": "zoey-kpop-mscogky6",
+    "source_sha256": "317393c8c59874255c1e19a29c66cbf6a3498da4d97d2f174babb233a472bc8b",
+    "mime": "image/jpeg",
+    "bytes": 46284
+  }
+]
