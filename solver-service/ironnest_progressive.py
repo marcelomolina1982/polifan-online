@@ -8,7 +8,7 @@ from ironnest_profiles import PROFILES
 
 
 def progressive_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
-                       target=20, wall_seconds=60, diagonal=True, sector=True, retries=False):
+                       target=20, wall_seconds=60, diagonal=True, sector=True, retries=False, repack=None):
     if isinstance(target,bool) or not isinstance(target,int) or not 2<=target<=30:
         raise ValueError('Objetivo entre 2 y 30 figuras')
     if not isinstance(wall_seconds,(int,float)) or not isfinite(wall_seconds) or not 0<=wall_seconds<=90:
@@ -36,7 +36,8 @@ def progressive_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
         modes=[False,True] if diagonal else [False]
         # Reserve diagonal rescue time instead of giving the first mode the whole stage.
         # Share the remaining budget across untried profiles, not just modes.
-        stage_budget=min(24,remaining/(len(profiles)-profile_index))
+        reserve=min(12,remaining*.25) if repack is not None else 0
+        stage_budget=min(24,max(0,remaining-reserve)/(len(profiles)-profile_index))
         mode_caps=[stage_budget*.55,stage_budget*.45] if diagonal else [stage_budget]
         accepted=False
         for use_diagonal,mode_cap in zip(modes,mode_caps):
@@ -88,11 +89,23 @@ def progressive_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm,
             profile_index+=1
             continue
         else:
+            if repack is not None and deadline>time.monotonic():
+                try:
+                    result=compare_growth(kits,deepcopy(best['placements']),wall_seconds=min(12,deadline-time.monotonic()),
+                        repack=repack,repack_only=True,**opts)
+                    candidate=result['best']
+                    if candidate['kitCount']==best['kitCount']+1 and set(best['selectedKitIds'])<=set(candidate['selectedKitIds']):
+                        trace.append({'from':best['kitCount'],'to':candidate['kitCount'],'profile':'full_repack','accepted':True,
+                                      'strategy':'full_repack','occupancyPct':candidate['occupancyPct']})
+                        best=deepcopy(candidate);profile_index=0;continue
+                    trace.append({'from':best['kitCount'],'to':best['kitCount'],'profile':'full_repack','accepted':False,'reason':'sin_mejora_certificada'})
+                except Exception as exc:
+                    trace.append({'from':best['kitCount'],'to':best['kitCount'],'profile':'full_repack','accepted':False,'reason':'error_de_busqueda','errorType':type(exc).__name__})
             stop='perfiles_agotados' if retries else 'sin_mejora_certificada'
             break
     best['addedKitIds']=sorted(set(best['selectedKitIds'])-set(original['selectedKitIds']))
     best['removedKitIds']=sorted(set(original['selectedKitIds'])-set(best['selectedKitIds']))
     return {'ok':True,'benchmarkOnly':True,'progressiveSearch':True,
-            'retryProfiles':list(profiles),'baseline':original,'best':best,'target':target,'trace':trace,'stopReason':stop,
+            'retryProfiles':list(profiles),'fullRepackSearch':repack is not None,'baseline':original,'best':best,'target':target,'trace':trace,'stopReason':stop,
             'improved':best['kitCount']>original['kitCount'],
             'budgetSeconds':wall_seconds,'elapsedSeconds':round(time.monotonic()-start,3)}
