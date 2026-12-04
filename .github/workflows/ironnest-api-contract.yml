@@ -1,7 +1,7 @@
 name: IronNest progressive API and UI contract
 on:
   push:
-    branches: [experiment/ironnest-api-contract-20261203]
+    branches: [experiment/ironnest-api-contract-20261203, experiment/ironnest-full-repack-20261204]
 permissions:
   contents: read
 jobs:
@@ -22,6 +22,8 @@ jobs:
         env:
           IRONNEST_SYNTHETIC_API_JSON: ${{ runner.temp }}/ironnest-contract.json
         run: cd solver-service && python -u test_ironnest_progressive_api.py
+      - name: Verify bounded whole-plate raster rescue
+        run: cd solver-service && python -u test_ironnest_full_repack.py
       - name: Fetch exact tested frontend source
         uses: actions/checkout@v4
         with:
