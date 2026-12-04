@@ -451,7 +451,8 @@ def _execute_industrial(payload,job_id):
                     target=payload.get('targetComplete',20),wall_seconds=payload.get('budgetSeconds',60),
                     diagonal=payload.get('diagonalSearch') is not False,
                     sector=payload.get('sectorSearch') is not False,
-                    retries=payload.get('retryProfiles') is True)
+                    retries=payload.get('retryProfiles') is True,
+                    repack=_raster_pack_outlines if payload.get('fullRepackSearch') is True else None)
             else:
                 result=compare_growth(dense,payload.get('incumbentPlacements'),
                     validate=br._validate_layout,width_mm=br.PLATE_WIDTH_MM,
