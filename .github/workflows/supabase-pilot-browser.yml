@@ -1,0 +1,20 @@
+name: Supabase read-only pilot browser build
+on:
+  push:
+    branches: [experiment/supabase-pilot-readonly-20261204]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node scripts/test-supabase-pilot-measure.mjs
+      - name: Build isolated page, no real credentials
+        run: npx vite build --config vite.config.supabase-piloto.js
