@@ -34,7 +34,7 @@ REVOKE ALL ON FUNCTION public.get_v2_sections_delta_lab(text[],jsonb) FROM PUBLI
 GRANT EXECUTE ON FUNCTION public.get_v2_sections_delta_lab(text[],jsonb) TO authenticated;
 -- Targeted read for web request confirmation; preserves the existing atomic writer.
 CREATE FUNCTION public.get_web_request_preflight_lab() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $preflight$
 DECLARE snapshot jsonb; product_meta jsonb; main_catalog jsonb;
 BEGIN
  IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM polifan_pilot_private.allowed_admins WHERE user_id=auth.uid()) THEN RAISE EXCEPTION 'administrator required' USING ERRCODE='42501'; END IF;
@@ -43,7 +43,7 @@ BEGIN
  IF jsonb_typeof(snapshot->'orders') IS DISTINCT FROM 'array' OR jsonb_typeof(snapshot->'productionClosedDates') IS DISTINCT FROM 'array' OR jsonb_typeof(main_catalog) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'incomplete preflight'; END IF;
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',e->'id','name',e->'name','category',e->'category') ORDER BY n),'[]'::jsonb) INTO product_meta FROM jsonb_array_elements(main_catalog) WITH ORDINALITY x(e,n);
  RETURN snapshot||jsonb_build_object('customerCatalog',product_meta);
-END $;
+END $preflight$;
 REVOKE ALL ON FUNCTION public.get_web_request_preflight_lab() FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.get_web_request_preflight_lab() TO authenticated;
 COMMIT;
