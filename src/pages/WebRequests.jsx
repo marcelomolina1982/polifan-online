@@ -7,6 +7,8 @@ import {upsertClientFromOrder} from '../lib/clients'
 import {estimateProductionAvailability,todayArgentinaISO} from '../lib/production'
 import {downloadOrderReceiptJpg} from '../lib/orderReceipt'
 import {isCandyOrderItem} from '../lib/inventory'
+import {createWebRequestPreflight} from '../lib/webRequestPreflightLab.mjs'
+import {deltaLabEnabled} from '../lib/navigationDeltaLab.mjs'
 
 const pending=r=>['Pendiente de pago','Presupuesto enviado'].includes(r.status)
 export default function WebRequests({db}){
@@ -18,8 +20,10 @@ export default function WebRequests({db}){
   if(!window.confirm(`¿Confirmar el pago de ${r.code} y crear el pedido?`))return
   setConfirmingId(r.id)
   try {
-  const {data:fresh,error}=await supabase.from('app_state').select('data').eq('id','main').maybeSingle();if(error)return alert('No se pudo preparar el pedido: '+error.message)
-  const freshDb=fresh?.data||{},freshOrders=Array.isArray(freshDb.orders)?freshDb.orders:[]
+  const preflight=createWebRequestPreflight({rpc:(name,args)=>supabase.rpc(name,args),enabled:deltaLabEnabled(import.meta.env?.VITE_SECTION_DELTA_LAB,window.location.hostname),legacy:async()=>{const {data,error}=await supabase.from('app_state').select('data').eq('id','main').maybeSingle();if(error)throw error;return data?.data||{}}})
+  let freshDb
+  try{freshDb=await preflight()}catch(error){return alert('No se pudo preparar el pedido: '+error.message)}
+  const freshOrders=Array.isArray(freshDb.orders)?freshDb.orders:[]
   const existing=freshOrders.find(o=>String(o.notes||'').includes(`Solicitud ${r.code}`));if(existing){await supabase.from('web_requests').update({status:'Pago confirmado'}).eq('id',r.id);await load();setDetail(null);return alert(`La solicitud ya corresponde al pedido #${existing.number}. No se creó un duplicado.`)}
   const c=r.customer||{},pickup=(c.method||'Logística')==='Retiro en el local';let shippingCost=0,shippingPaid='No corresponde'
   if(!pickup){const value=window.prompt('Costo de envío ya presupuestado (solo números):','0');if(value===null)return;shippingCost=Math.max(0,Number(String(value).replace(/[^0-9.,]/g,'').replace(',','.'))||0);shippingPaid=window.confirm('¿El costo de envío ya está PAGADO?\nAceptar = Pagado · Cancelar = Pendiente de pago')?'Pagado':'Pendiente de pago'}
