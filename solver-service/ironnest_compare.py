@@ -9,13 +9,14 @@ from ironnest_exchange import try_exchange_one_for_two
 from ironnest_sector import try_sector_growth
 from ironnest_selection import choose_balanced
 from ironnest_profiles import order_extras, PROFILES
+from ironnest_full_repack import try_full_repack
 
 
 def _model(k):
     return str(k['figure']).strip().casefold()
 
 
-def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False, sector=False, balanced=False, wall_seconds=None, rescue_only=False, fair_budget=False, profile='default'):
+def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagonal=False, sector=False, balanced=False, wall_seconds=None, rescue_only=False, fair_budget=False, profile='default', repack=None, repack_only=False):
     if profile not in PROFILES:raise ValueError('Perfil de búsqueda desconocido')
     start = time.monotonic()
     deadline = start + max(0, wall_seconds) if wall_seconds is not None else float('inf')
@@ -86,6 +87,8 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
     available = remaining_budget(42)
     slices = ({'direct':available*.40,'sector':available*.35,'exchange':available*.25}
               if sector else {'direct':available*.60,'sector':0,'exchange':available*.40}) if fair_budget else {'direct':12,'sector':15,'exchange':15}
+    if repack_only:
+        slices = {'direct':0,'sector':0,'exchange':0}
     direct = None
     direct_start = time.monotonic()
     ordered = order_extras([k for k in extras if counts[_model(k)]<max(counts.values())],counts,profile)
@@ -141,7 +144,15 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
     else:
         exchange, reason, exchange_elapsed = run_exchange()
         local, sector_reason, sector_elapsed = run_sector()
-    candidates = [x for x in (direct, local, exchange) if x is not None]
+    full = None
+    if repack is not None and repack_only and remaining_budget(12)>0:
+        poses=try_full_repack(kits,baseline,packer=repack,certify=certify,wall_seconds=remaining_budget(12))
+        if poses is not None:
+            chosen={str(p['kitId']) for p in poses}
+            selected=[k for k in kits if str(k['kitId']) in chosen]
+            if len(selected)==len(old)+1 and old_ids<=chosen:
+                full=metrics(selected,poses,'full_repack')
+    candidates = [x for x in (direct, local, exchange, full) if x is not None]
     best = max(candidates, key=lambda x: (x['kitCount'],x['distinctModels'],-x['maxModelRepeat'],x['occupancyPct'], -len(x['removedKitIds']), x['strategy']=='direct'), default=baseline)
     decisions=[]
     if balanced:
@@ -150,7 +161,7 @@ def compare_growth(kits, seed, *, validate, width_mm, height_mm, gap_mm, diagona
                 c['searchSeconds']=round(elapsed,3)
         best,decisions=choose_balanced(baseline,candidates,gap_mm=gap_mm)
     return {'ok':True, 'benchmarkOnly':True, 'balancedSelection':bool(balanced), 'selectionDecisions':decisions, 'diagonalSearch':bool(diagonal), 'improved':best is not baseline,
-            'baseline':baseline, 'direct':direct, 'exchange':exchange, 'sector':local, 'best':best,
+            'baseline':baseline, 'direct':direct, 'exchange':exchange, 'sector':local, 'fullRepack':full, 'best':best,
             'sectorSearch':bool(sector), 'sectorReason':sector_reason, 'sectorSeconds':round(sector_elapsed,3),
             'exchangeReason':reason, 'directSeconds':round(direct_elapsed,3),
             'exchangeSeconds':round(exchange_elapsed,3),
