@@ -46,7 +46,7 @@ async function startTest(base,mode,kits,onProgress,{maxWaitMs=TRIAL_MAX_ELAPSED_
   if(Array.isArray(incumbentPlacements)&&incumbentPlacements.length){
     payload.incumbentPlacements=incumbentPlacements
     if(progressiveBudget!==null){
-      Object.assign(payload,{compareGrowthOnly:true,progressiveSearch:true,retryProfiles:true,balancedSelection:true,sectorSearch:true,diagonalSearch:true,targetComplete:kits.length,budgetSeconds:progressiveBudget})
+      Object.assign(payload,{compareGrowthOnly:true,progressiveSearch:true,retryProfiles:true,fullRepackSearch:true,balancedSelection:true,sectorSearch:true,diagonalSearch:true,targetComplete:kits.length,budgetSeconds:progressiveBudget})
     }else payload.incrementalOnly=true
   }
   const resp=await fetch(base+'/ironnest/solve-start',{
