@@ -5,6 +5,8 @@ on:
     paths:
       - 'docs/experiments/catalog-variant-storage-*.sql'
       - 'docs/experiments/catalog-variant-http-*'
+      - 'docs/experiments/catalog-variant-install-*'
+      - 'docs/experiments/catalog-variant-manifest-*'
       - '.github/workflows/catalog-variant-storage.yml'
 permissions:
   contents: read
@@ -35,3 +37,10 @@ jobs:
           test "$(psql -XAt -h 127.0.0.1 -U postgres -d variant_lab -c "SELECT to_regnamespace('variant_lab') IS NULL")" = t
       - name: Test real HTTP delivery
         run: node docs/experiments/catalog-variant-http-test.mjs
+      - name: Verify exact installation candidate permissions
+        env:
+          PGPASSWORD: synthetic-test-only
+        run: |
+          createdb -h 127.0.0.1 -U postgres variant_install_lab
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d variant_install_lab -f docs/experiments/catalog-variant-install-test.sql
+          dropdb -h 127.0.0.1 -U postgres variant_install_lab
