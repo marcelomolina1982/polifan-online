@@ -325,7 +325,7 @@ export default function MotorDefinitivo({db,onSave}){
     <div className="panel"><div className="form-grid">
       <div><small>Figuras pendientes con SVG</small><b className="block big">{pending.units.length}</b></div>
       <div><small>Figuras sin SVG completo</small><b className={'block big '+(pending.missing.length?'red-text':'green-text')}>{pending.missing.reduce((a,x)=>a+x.qty,0)}</b></div>
-      <div><small>Criterio productivo</small><b className="block big">Despacho primero · 10 base</b><small className="block">si no entran 10, ofrecer 9 completas certificadas con aviso</small><small className="block">optimizar ocupación dentro de la fecha prioritaria</small></div>
+      <div><small>Criterio productivo</small><b className="block big">Despacho primero · 10 base</b><small className="block">si no entran 10, buscar una base menor certificada con aviso</small><small className="block">optimizar ocupación dentro de la fecha prioritaria</small></div>
       <div><small>Arquitectura</small><b className="block big">IronNest · certificación geométrica</b></div>
     </div>
     {pending.missing.length>0&&<div className="notice" style={{marginTop:12,marginBottom:0}}><b>Faltan SVG en Biblioteca</b><span>{pending.missing.map(x=>`${x.figure} × ${x.qty}`).join(' · ')}</span></div>}
