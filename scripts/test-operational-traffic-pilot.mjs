@@ -153,3 +153,16 @@ assert.match(trustSource,/visibilityState==='visible'&&document.querySelector\('
 assert.match(trustSource,/reviewsLoaded&&now-lastFetch<60000/)
 assert.match(trustSource,/if\(reviewRequest\)return reviewRequest/)
 console.log('PASS: legacy trust enhancement cannot download main state on tab return, even for empty reviews')
+
+const cutSource=fs.readFileSync(new URL('../src/pages/CutList.jsx',import.meta.url),'utf8')
+assert.doesNotMatch(cutSource,/loadV2Sections|setInterval|addEventListener|setLiveDb/)
+assert.match(cutSource,/pendingCutPlan\(db\)/)
+const cutPoll=app.match(/const checkCutRevisions=async\(\)=>\{[\s\S]*?const timer=setInterval\(checkCutRevisions,60000\)/)?.[0]
+assert.ok(cutPoll)
+assert.match(cutPoll,/document.hidden\|\|readRef.current!==null\|\|saveRef.current/)
+assert.match(cutPoll,/loadRevisions\(keys\)/)
+assert.match(cutPoll,/if\(changed.length\)await ensurePage\('cut',false,true,changed\)/)
+assert.match(cutPoll,/!alive\|\|request!==requestRef.current\|\|document.hidden/)
+assert.match(app,/const keys=onlyKeys\?pageSections\(target\).filter\(k=>onlyKeys.includes\(k\)\):pageSections\(target\)/)
+assert.match(app,/<CutList db=\{db\} refreshing=\{pageLoading\} loadWarning=\{loadWarning\}/)
+console.log('PASS: CutList has one visible-only minute revision check; only changed sections reload through guarded parent')
