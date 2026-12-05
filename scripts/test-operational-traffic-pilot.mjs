@@ -87,3 +87,12 @@ assert.match(app,/sessionUserRef.current!==userId/)
 assert.match(app,/loadedRef.current=new Set\(\);baselineRef.current=fresh;setDb\(fresh\)/)
 assert.match(app,/if\(saveRef.current\)return;resetOperationalPilot\(\);requestRef.current\+\+;readRef.current=null/)
 console.log('PASS 13: UI synchronous read guard, cache reset on user change and logout save guard wired')
+
+const authEffect=app.match(/useEffect\(\(\)=>\{\s*const userId=session\?\.user\?\.id\|\|null[\s\S]*?\},\[session\?\.user\?\.id\]\)/)?.[0]
+assert.ok(authEffect,'auth effect must depend on stable user ID, not session object')
+assert.match(authEffect,/if\(sessionUserRef.current!==userId\)\{[\s\S]*if\(userId\)ensurePage\(page,true\)\s*\}/)
+assert.doesNotMatch(app,/\},\[session\]\)/)
+assert.match(app,/ensurePage\(page,false,true\)/)
+assert.match(app,/missing=full\|\|forceRefresh\?keys:/)
+assert.match(app,/onClick=\{\(\)=>go\(id\)\}/)
+console.log('PASS 14: same-user auth refresh does not restart boot; explicit module refresh and navigation remain')
