@@ -134,6 +134,31 @@ function respectsDispatchPrefix(picked,all){
   return !remaining.length||!picked.some(k=>dispatchDay(k)>dispatchDay(remaining[0]))
 }
 
+// Round-robin among figures of the same dispatch day. This is a preference,
+// never a cap: repeated figures remain available when they are the real demand.
+function figureGroup(k){return String(k?.figure||k?.kitId||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+function varietyOrder(kits){
+ const days=new Map()
+ for(const k of [...kits].sort(byDispatchPriority)){
+  const d=dispatchDay(k)
+  if(!days.has(d))days.set(d,new Map())
+  const groups=days.get(d),f=figureGroup(k)
+  if(!groups.has(f))groups.set(f,[])
+  groups.get(f).push(k)
+ }
+ const result=[]
+ for(const groups of days.values()){
+  const queues=[...groups.values()]
+  while(queues.some(q=>q.length)){for(const q of queues){if(q.length)result.push(q.shift())}}
+ }
+ return result
+}
+function growthVarietyOrder(extras,selected){
+ const counts=new Map()
+ for(const k of selected){const f=figureGroup(k);counts.set(f,(counts.get(f)||0)+1)}
+ return [...extras].sort((a,b)=>(counts.get(figureGroup(a))||0)-(counts.get(figureGroup(b))||0)||kitPriority(a)-kitPriority(b)||kitAreaScore(a)-kitAreaScore(b))
+}
+
 function uniqueKitVariants(kits,target){
   const ordered=[...(kits||[])].sort(byDispatchPriority)
   const variants=[],seen=new Set()
@@ -144,6 +169,7 @@ function uniqueKitVariants(kits,target){
     if(seen.has(key))return
     seen.add(key);variants.push({key,label,kits:picked})
   }
+  push('variedad dentro de cada despacho',varietyOrder(ordered))
   push('prioridad',ordered)
   const urgent=ordered.slice(0,Math.max(target,Math.ceil(target*2.2)))
   push('compactos por despacho',[...urgent].sort(byDispatchCompact))
@@ -250,7 +276,8 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
     // el crecimiento, ampliamos de forma determinística la cartera de extras:
     // prioridad primero y luego compactos. Esto hace mucho menos probable caer de
     // 12 a 11 cuando existe una combinación certificable de 12.
-    for(const extra of [...extras.slice(0,4),...compactExtras.slice(0,8)]){
+    const varied=growthVarietyOrder(extras,best.selectedKits)
+    for(const extra of [...varied.slice(0,4),...extras.slice(0,4),...compactExtras.slice(0,8)]){
       const id=String(extra.kitId); if(seen.has(id))continue
       seen.add(id); candidates.push(extra)
     }
