@@ -1,0 +1,21 @@
+name: Combined motor and traffic release verification
+on:
+  push:
+    branches: [release/dispatch-and-traffic-20261204]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node scripts/test-ironnest-dispatch-priority.mjs
+      - run: node scripts/test-ironnest-dispatch-recovery.mjs
+      - run: node scripts/test-operational-traffic-pilot.mjs
+      - run: npm run build
