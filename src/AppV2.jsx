@@ -105,7 +105,7 @@ export default function AppV2(){
     if(!missing.length){readRef.current=null;setLoading(false);setPageLoading(false);return}
     if(initialLoad)setLoading(true);else setPageLoading(true)
     try{const result=await withTimeout(loadV2Sections(missing,{fullCatalog:full,navigation:true,session,slimCatalog}),full?60000:15000,'La carga de datos tardó demasiado');if(request!==requestRef.current)return;if(Object.hasOwn(result.data,'customerCatalog'))catalogModeRef.current=result.slimCatalog?'slim':full?'full':'legacy';const next={...baselineRef.current,...result.data};Object.keys(result.data).forEach(k=>loadedRef.current.add(k));revisionsRef.current={...revisionsRef.current,...result.revisions};setFocusChanges(false);baselineRef.current={...baselineRef.current,...result.data};setDb(next);setLoadWarning('');writeCache({keys:[...loadedRef.current],data:Object.fromEntries([...loadedRef.current].filter(k=>k!=='customerCatalog'||target!=='catalog').map(k=>[k,next[k]]))})}
-    catch(error){console.error(error);if(request!==requestRef.current)return;setLoadWarning('No se pudieron actualizar los datos. La app quedó abierta en modo seguro; recargá antes de guardar cambios.')}
+    catch(error){if(request!==requestRef.current)return;console.error(error);setLoadWarning('No se pudieron actualizar los datos. La app quedó abierta en modo seguro; recargá antes de guardar cambios.')}
     finally{if(request===requestRef.current){readRef.current=null;setLoading(false);setPageLoading(false)}}
   }
 
