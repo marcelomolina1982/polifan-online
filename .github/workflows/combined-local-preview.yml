@@ -1,0 +1,44 @@
+name: Combined Polifan local read-only preview
+on:
+  push:
+    branches: [experiment/combined-local-preview-20261205]
+permissions:
+  contents: read
+jobs:
+  local-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node scripts/test-operational-traffic-pilot.mjs
+      - run: node scripts/test-local-traffic-readonly.mjs
+      - name: Build only local read-only bundle using public key
+        env:
+          VITE_LOCAL_TRAFFIC_READONLY: '1'
+          VITE_SUPABASE_URL: https://eftksimpkkvmyfurwqii.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_RJheqVJ6VdJC7291e2z7WQ_0vsBsDWN
+        run: npm run build
+      - name: Package local preview
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('dist/index.html')
+          s=p.read_text()
+          s,n=re.subn(r'<script>\s*if\(\x27serviceWorker\x27 in navigator\)[\s\S]*?</script>', '', s)
+          assert n==1, 'expected service worker registration not found'
+          p.write_text(s)
+          PY
+          mkdir -p local-preview
+          cp -r dist local-preview/dist
+          cp docs/experiments/local-preview/* local-preview/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Polifan-Prueba-Conjunta-Solo-Lectura
+          path: local-preview/
+          retention-days: 3
