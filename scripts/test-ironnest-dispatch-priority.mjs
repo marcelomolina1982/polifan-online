@@ -56,3 +56,48 @@ assertPrefix(all,batches);assert.equal(result.selectedKits.at(-1).figure,'Copa')
 all=Array.from({length:12},(_,i)=>({...kit(i,day1,8),figure:'Mate'}))
 reset();result=await solve(all,10,12)
 assert.equal(result.selectedKits.length,12);console.log('PASS 8: no artificial repeat cap when real orders require many identical figures')
+
+all=[...Array.from({length:12},(_,i)=>kit(i,day1,26)),...Array.from({length:8},(_,i)=>kit(i+12,day3,1))]
+reset(b=>b.length>7)
+result=await solve(all,10,10)
+assertPrefix(all,batches)
+assert.equal(result.selectedKits.length,7)
+assert.equal(result.fallbackUsed,true)
+assert.equal(result.nextDispatchDate,day1)
+console.log('PASS 9: smaller certified urgent base can grow to seven; no later dispatch substitutes')
+all=[...Array.from({length:5},(_,i)=>kit(i,day1,28)),kit(6,day3,1)]
+reset(b=>b.length>1)
+result=await solve(all,5,5)
+assertPrefix(all,batches)
+assert.equal(result.selectedKits.length,1)
+console.log('PASS 10: small demand can fall back to a single complete kit')
+reset(()=>true)
+await assert.rejects(solve(all,5,5),/faltaron/)
+assertPrefix(all,batches)
+console.log('PASS 11: no valid geometry means no certified plate')
+const originalFetch=globalThis.fetch
+let starts=0
+globalThis.fetch=async(url,opts={})=>{
+ if(String(url).includes('/solve-start')){starts++;return originalFetch(url,opts)}
+ return json({ok:false,error:'IronNest no respondió'},503)
+}
+reset()
+await assert.rejects(solve(all,5,5),/no respondió/)
+assert.equal(starts,1)
+console.log('PASS 12: transient communication failure does not start another job')
+globalThis.fetch=async(url,opts={})=>{
+ const response=await originalFetch(url,opts)
+ if(!String(url).includes('/solve-status'))return response
+ const body=await response.json(),p=body.result.placements
+ if(p.length>2){const k=p[0].kitId;p[0].kitId=p[2].kitId;p[2].kitId=k}
+ return json(body)
+}
+reset()
+await assert.rejects(solve(all,5,5),/incompletas o sin certificar/)
+globalThis.fetch=originalFetch
+console.log('PASS 13: cross-assigned component IDs cannot be certified')
+const page=fs.readFileSync(new URL('../src/pages/MotorDefinitivo.jsx',import.meta.url),'utf8')
+assert.match(page,/data.fallbackUsed===true&&selectedUnits.length>=1/)
+assert.match(page,/Se certificaron \$\{selectedUnits.length\} completas/)
+assert.match(page,/minGap<REQUIRED_GAP_MM\|\|conflicts!==0\|\|border!==0/)
+console.log('PASS 14: reduced count UI accurate, existing geometric protection retained')
