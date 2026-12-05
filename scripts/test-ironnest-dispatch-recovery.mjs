@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {queueFingerprint,recoverySelection} from '../src/lib/ironnestDispatchRecovery.mjs'
+import {queueFingerprint,recoverySelection,dispatchCoverage} from '../src/lib/ironnestDispatchRecovery.mjs'
 const kit=(id,date,svg='<svg/>')=>({kitId:id,figure:id,date,parts:[{instanceId:id+'-p0',role:'tapa',sourceWidthCm:10,sourceHeightCm:12,svgText:svg},{instanceId:id+'-p1',role:'base',sourceWidthCm:10,sourceHeightCm:12,svgText:svg}]})
 const a=kit('a','2026-12-04'),b=kit('b','2026-12-05'),c=kit('c','2026-12-07')
 const all=[a,b,c]
@@ -19,3 +19,17 @@ assert.equal(recoverySelection(all,['a','b'],placements([a,b]).slice(1)),null)
 assert.equal(recoverySelection(all,['a','b'],placements([a,b]).map(p=>({...p,kitId:'c'}))),null)
 assert.equal(recoverySelection(all,['a','b'],[...placements([a]),...placements([a])]),null)
 console.log('PASS: recovery fingerprints, changed dates and SVGs, chronological selection and exact complete placements')
+
+const demand=[{figure:'Mate',date:'2026-12-04',repairComponent:'tapa'},{figure:'Mate',date:'2026-12-05',repairComponent:'tapa'},{figure:'Mate',date:'2026-12-05',repairComponent:'base'},{figure:'Copa',date:'2026-12-07',repairComponent:'complete'}]
+let coverage=dispatchCoverage(demand,[demand[0]],2)
+assert.equal(coverage.covered,2)
+assert.equal(coverage.remaining,2)
+assert.equal(coverage.nextDate,'2026-12-05')
+assert.equal(coverage.rows[1].covered,1)
+assert.equal(coverage.surplus,0)
+coverage=dispatchCoverage(demand,[demand[2]],3)
+assert.equal(coverage.covered,1)
+assert.equal(coverage.surplus,2)
+assert.equal(coverage.nextDate,'2026-12-04')
+assert.equal(dispatchCoverage(demand,[],1).remaining,4)
+console.log('PASS: dispatch coverage uses physical multiplier, component, oldest demand and surplus')
