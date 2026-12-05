@@ -41,9 +41,16 @@ function legacyLoadV2Sections(keys,{fullCatalog=false}={}){
 }
 
 const operationalPilot=createOperationalPilot({rpc:(name,args)=>supabase.rpc(name,args),legacy:legacyLoadV2Sections,enabled:()=>typeof window!=='undefined'&&pilotEnabled(window.sessionStorage),observe:metric=>console.info('[Polifan tráfico]',metric)})
-export function loadV2Sections(keys,options={}){return operationalPilot.load(uniq(keys),options)}
-export function resetOperationalPilot(){operationalPilot.reset()}
-export function invalidateOperationalPilot(){operationalPilot.invalidate()}
+const slimKeys=new Set(['orders','movements','stockMin','figures','cutBatches','clients','quotes','productionClosedDates','generatedSheets','svgLibrary','customerCatalog'])
+const slimPilot=createOperationalPilot({rpc:(name,args)=>supabase.rpc(name,args),legacy:legacyLoadV2Sections,enabled:()=>typeof window!=='undefined'&&pilotEnabled(window.sessionStorage),endpoint:'get_v2_sections_slim_lab',eligibleKeys:slimKeys,slimCatalog:true,observe:metric=>console.info('[Polifan catálogo liviano]',metric)})
+export const pageAllowsSlimCatalog=page=>['new','cut','sheetplanner','quotes'].includes(page)
+export function loadV2Sections(keys,options={}){
+ const wanted=uniq(keys)
+ if(options.slimCatalog&&wanted.includes('customerCatalog')&&!options.fullCatalog)return slimPilot.load(wanted,options)
+ return operationalPilot.load(wanted,options)
+}
+export function resetOperationalPilot(){operationalPilot.reset();slimPilot.reset()}
+export function invalidateOperationalPilot(){operationalPilot.invalidate();slimPilot.invalidate()}
 
 export async function patchV2Sections(patch,userId,expectedRevisions){const keys=Object.keys(patch||{}).filter(k=>!k.startsWith('_'));const clean=Object.fromEntries(keys.map(k=>[k,patch[k]]));const missing=keys.filter(key=>!Object.prototype.hasOwnProperty.call(expectedRevisions||{},key));if(missing.length)throw new Error('No se puede guardar sin revisión segura de: '+missing.join(', '));const args={p_patch:clean,p_expected_revisions:expectedRevisions||{},p_updated_by:userId||null};let lastError;for(let attempt=0;attempt<3;attempt+=1){const {data,error}=await supabase.rpc('patch_v2_sections_cas',args);if(!error){const row=Array.isArray(data)?data[0]:data;return{updatedAt:row?.updated_at||''}}lastError=error;if(!/statement timeout|canceling statement/i.test(String(error.message||error))||attempt===2)break;await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)))}throw lastError}
 export function pageSections(page){return PAGE_SECTIONS[page]||['orders']}
