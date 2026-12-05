@@ -18,4 +18,5 @@ jobs:
       - run: node scripts/test-ironnest-dispatch-priority.mjs
       - run: node scripts/test-ironnest-dispatch-recovery.mjs
       - run: node scripts/test-operational-traffic-pilot.mjs
+      - run: node scripts/test-web-request-preflight-pilot.mjs
       - run: npm run build
