@@ -58,7 +58,7 @@ await assert.rejects(pending,/reemplazada/)
 console.log('PASS 9: late response after logout cannot enter cache')
 const app=fs.readFileSync(new URL('../src/AppV2.jsx',import.meta.url),'utf8')
 const loader=fs.readFileSync(new URL('../src/lib/v2Data.js',import.meta.url),'utf8')
-assert.match(app,/loadV2Sections\(missing,\{fullCatalog:full,navigation:true,session\}\)/)
+assert.match(app,/loadV2Sections\(missing,\{fullCatalog:full,navigation:true,session,slimCatalog\}\)/)
 assert.match(app,/latestResult=await loadV2Sections\(keys,\{fullCatalog:keys\.includes/)
 assert.match(app,/await patchV2Sections\(patch,session\?\.user\?\.id,latestResult\.revisions\);invalidateOperationalPilot\(\)/)
 assert.match(loader,/supabase\.rpc\('patch_v2_sections_cas',args\)/)
@@ -113,3 +113,32 @@ assert.match(focusEffect,/loadRevisions\(keys\)/)
 assert.doesNotMatch(focusEffect,/ensurePage\(|setDb\(|loadV2Sections\(|patchV2Sections\(/)
 assert.match(focusEffect,/alive&&request===requestRef.current&&!saveRef.current&&!document.hidden/)
 console.log('PASS 15: short tab switches no network; long absences only read revision metadata; no automatic data replacement')
+
+const slimEligible=new Set(['customerCatalog','orders'])
+let slimResponse={data:{tokens:{customerCatalog:'d'.repeat(64)},revisions:{customerCatalog:'rev'},data:{customerCatalog:[{id:'p1',name:'Mate',priceUnit:6000,category:'Carameleras'}]}}},slimCalls=[]
+const narrow=createOperationalPilot({rpc:async(name,args)=>{slimCalls.push({name,args});return slimResponse},legacy,enabled:()=>true,endpoint:'get_v2_sections_slim_lab',eligibleKeys:slimEligible,slimCatalog:true})
+let slimResult=await narrow.load(['customerCatalog'],nav)
+assert.equal(slimResult.slimCatalog,true)
+assert.equal(slimResult.data.customerCatalog[0].priceUnit,6000)
+assert.equal(slimCalls[0].name,'get_v2_sections_slim_lab')
+slimResult.data.customerCatalog[0].priceUnit=1
+slimResponse={data:{tokens:{customerCatalog:'d'.repeat(64)},revisions:{customerCatalog:'rev'},data:{}}}
+assert.equal((await narrow.load(['customerCatalog'],nav)).data.customerCatalog[0].priceUnit,6000)
+assert.deepEqual(slimCalls[1].args.p_known,{customerCatalog:'d'.repeat(64)})
+assert.equal((await narrow.load(['customerCatalog'],{...nav,fullCatalog:true})).legacy,true)
+assert.equal((await narrow.load(['customerCatalog'],{session})).legacy,true)
+slimResponse={data:{tokens:{customerCatalog:'e'.repeat(64)},revisions:{customerCatalog:'rev'},data:{customerCatalog:[{id:'p1',name:'Mate',image:'data:image/jpeg;base64,test'}]}}}
+await assert.rejects(narrow.load(['customerCatalog'],nav),/Catálogo liviano inválido/)
+slimResponse={error:{code:'42501',message:'administrator required'}}
+await assert.rejects(narrow.load(['customerCatalog'],nav),e=>e.code==='42501')
+slimResponse={error:{code:'PGRST202',message:'missing get_v2_sections_slim_lab'}}
+assert.equal((await narrow.load(['customerCatalog'],nav)).legacy,true)
+const slimCount=slimCalls.length
+assert.equal((await narrow.load(['customerCatalog'],nav)).legacy,true)
+assert.equal(slimCalls.length,slimCount)
+assert.match(app,/pageAllowsSlimCatalog\(target\)&&pilotEnabled/)
+assert.match(app,/!slimCatalog&&catalogModeRef.current==='slim'/)
+assert.match(app,/keys.includes\('customerCatalog'\)&&catalogModeRef.current==='slim'/)
+assert.match(loader,/\['new','cut','sheetplanner','quotes'\].includes\(page\)/)
+assert.match(loader,/operationalPilot.invalidate\(\);slimPilot.invalidate\(\)/)
+console.log('PASS 16: slim catalog metadata and tokens, full catalog/writes stay on legacy, missing endpoint fallback, image payload rejected, safe navigation')
