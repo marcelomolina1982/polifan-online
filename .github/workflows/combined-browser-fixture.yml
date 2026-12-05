@@ -1,0 +1,35 @@
+name: Combined browser smoke test with synthetic data
+on:
+  push:
+    branches: [experiment/combined-local-preview-20261205]
+    paths:
+      - 'scripts/test-combined-browser-fixture.mjs'
+      - '.github/workflows/combined-browser-fixture.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - name: Build synthetic-only preview
+        env:
+          VITE_LOCAL_TRAFFIC_READONLY: '1'
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture_not_real
+        run: npx vite build
+      - name: Browser smoke test
+        run: |
+          python -m http.server 4173 --bind 127.0.0.1 --directory dist > /tmp/polifan-fixture-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for n in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node scripts/test-combined-browser-fixture.mjs
