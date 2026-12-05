@@ -1,0 +1,32 @@
+name: Inventory append-only verification
+on:
+  push:
+    branches: [experiment/catalog-webp-variants-20261204]
+    paths:
+      - 'docs/experiments/inventory-append-*.sql'
+      - '.github/workflows/inventory-append-verification.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-test-only
+          POSTGRES_DB: inventory_lab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d inventory_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify append-only inventory transaction
+        env:
+          PGPASSWORD: synthetic-test-only
+        run: psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d inventory_lab -f docs/experiments/inventory-append-test.sql
