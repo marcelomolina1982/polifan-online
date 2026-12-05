@@ -28,3 +28,22 @@ export function recoverySelection(all,ids,placements){
  }
  return picked
 }
+
+// Count real physical output against pending demand by figure AND component,
+// oldest date first. Surplus from multiplier plates is reported separately.
+export function dispatchCoverage(pending,units,multiplier=1){
+ const key=u=>JSON.stringify([String(u.figure||'').trim().toLowerCase(),u.repairComponent||u.component||'complete'])
+ const available=new Map()
+ const m=Math.max(1,Math.floor(Number(multiplier)||1))
+ for(const unit of units||[]){const k=key(unit);available.set(k,(available.get(k)||0)+m)}
+ const grouped=new Map()
+ for(const unit of [...(pending||[])].sort((a,b)=>day(a).localeCompare(day(b)))){
+  const date=day(unit),row=grouped.get(date)||{date,pending:0,covered:0,remaining:0}
+  const k=key(unit),n=available.get(k)||0
+  row.pending++
+  if(n>0){row.covered++;available.set(k,n-1)}else row.remaining++
+  grouped.set(date,row)
+ }
+ const rows=[...grouped.values()]
+ return {rows,surplus:[...available.values()].reduce((a,b)=>a+b,0),covered:rows.reduce((a,r)=>a+r.covered,0),remaining:rows.reduce((a,r)=>a+r.remaining,0),nextDate:rows.find(r=>r.remaining)?.date||null}
+}
