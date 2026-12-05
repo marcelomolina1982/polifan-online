@@ -142,3 +142,6 @@ assert.match(app,/keys.includes\('customerCatalog'\)&&catalogModeRef.current==='
 assert.match(loader,/\['new','cut','sheetplanner','quotes'\].includes\(page\)/)
 assert.match(loader,/operationalPilot.invalidate\(\);slimPilot.invalidate\(\)/)
 console.log('PASS 16: slim catalog metadata and tokens, full catalog/writes stay on legacy, missing endpoint fallback, image payload rejected, safe navigation')
+
+assert.match(app,/catch\(error\)\{if\(request!==requestRef.current\)return;console.error\(error\);setLoadWarning\(/)
+console.log('PASS 17: obsolete navigation does not log errors; active read failures still surface')
