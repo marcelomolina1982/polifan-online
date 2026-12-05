@@ -1,0 +1,5 @@
+PRUEBA DE TRÁFICO LOCAL — SOLO LECTURA
+Extraer todo el ZIP en una carpeta. Requiere Python 3 en Windows.
+Abrir Abrir_Prueba.bat. Iniciar sesión con la cuenta habitual, pulsar Probar tráfico. Al recargar, iniciar sesión de nuevo: el piloto no persiste credenciales. No usar esta versión para guardar, confirmar solicitudes, enviar mensajes, ni generar placas. Volver a la aplicación habitual para operar. No se instala nada en el sitio de producción.
+
+Esta edición conjunta bloquea el motor remoto y la confirmación de solicitudes. El catálogo liviano sólo se activa si su RPC está disponible y autorizado.
