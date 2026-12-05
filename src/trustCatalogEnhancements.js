@@ -2,17 +2,37 @@ import { supabase } from './supabase'
 
 let lastFetch=0
 let cachedReviews=[]
+let reviewsLoaded=false
+let reviewRequest=null
 let applying=false
 let currentGallery=[]
 let currentIndex=0
 
-async function loadReviews(force=false){
+async function loadReviews(){
+  // This legacy enhancement is only needed while a public review grid exists.
+  // Do not fetch the private application's entire main snapshot on tab focus.
+  if(!document.querySelector('.customer-page .trust-review-grid'))return []
   const now=Date.now()
-  if(!force&&cachedReviews.length&&now-lastFetch<15000) return cachedReviews
-  lastFetch=now
-  const {data}=await supabase.from('app_state').select('data').eq('id','main').maybeSingle()
-  cachedReviews=(data?.data?.customerReviews||[]).filter(x=>x.active!==false)
-  return cachedReviews
+  if(reviewsLoaded&&now-lastFetch<60000)return cachedReviews
+  if(reviewRequest)return reviewRequest
+  reviewRequest=(async()=>{
+    lastFetch=now
+    try{
+      const {data,error}=await supabase.rpc('get_v2_sections',{p_keys:['customerReviews']})
+      if(error)throw error
+      const row=Array.isArray(data)?data[0]:data
+      if(!Array.isArray(row?.data?.customerReviews))throw Error('Invalid review response')
+      cachedReviews=row.data.customerReviews.filter(x=>x.active!==false)
+      reviewsLoaded=true
+      return cachedReviews
+    }catch(error){
+      // Avoid retry storms from MutationObserver; never fall back to main.
+      reviewsLoaded=true
+      console.warn('No se pudieron actualizar las reseñas',error?.message||error)
+      return cachedReviews
+    }finally{reviewRequest=null}
+  })()
+  return reviewRequest
 }
 function closeTrustLightbox(){document.querySelector('.trust-lightbox')?.remove();document.body.classList.remove('trust-lightbox-open')}
 function renderTrustLightbox(){
@@ -31,4 +51,4 @@ async function applyReviewImages(){
   if(applying)return;const grid=document.querySelector('.customer-page .trust-review-grid');if(!grid){enableTrustExpansion();return}applying=true
   try{const reviews=await loadReviews();const articles=[...grid.querySelectorAll('article')];articles.forEach((article,index)=>{const review=reviews[index];if(!review?.image||article.querySelector('.trust-review-image'))return;const img=document.createElement('img');img.className='trust-review-image';img.src=review.image;img.alt=review.name?`Reseña de ${review.name}`:'Imagen de reseña de cliente';article.insertBefore(img,article.firstChild)});enableTrustExpansion()}finally{applying=false}
 }
-const observer=new MutationObserver(()=>{applyReviewImages();enableTrustExpansion()});observer.observe(document.documentElement,{childList:true,subtree:true});window.addEventListener('load',()=>{applyReviewImages();enableTrustExpansion()});document.addEventListener('keydown',event=>{if(event.key==='Escape')closeTrustLightbox();if(document.querySelector('.trust-lightbox')&&event.key==='ArrowRight'){currentIndex=(currentIndex+1)%currentGallery.length;renderTrustLightbox()}if(document.querySelector('.trust-lightbox')&&event.key==='ArrowLeft'){currentIndex=(currentIndex-1+currentGallery.length)%currentGallery.length;renderTrustLightbox()}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){loadReviews(true).then(()=>applyReviewImages())}})
+const observer=new MutationObserver(()=>{applyReviewImages();enableTrustExpansion()});observer.observe(document.documentElement,{childList:true,subtree:true});window.addEventListener('load',()=>{applyReviewImages();enableTrustExpansion()});document.addEventListener('keydown',event=>{if(event.key==='Escape')closeTrustLightbox();if(document.querySelector('.trust-lightbox')&&event.key==='ArrowRight'){currentIndex=(currentIndex+1)%currentGallery.length;renderTrustLightbox()}if(document.querySelector('.trust-lightbox')&&event.key==='ArrowLeft'){currentIndex=(currentIndex-1+currentGallery.length)%currentGallery.length;renderTrustLightbox()}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&document.querySelector('.customer-page .trust-review-grid')){applyReviewImages()}})
