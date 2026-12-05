@@ -1,0 +1,32 @@
+name: Verify generated catalog images and import plan
+on:
+  push:
+    branches: [experiment/catalog-webp-variants-20261204]
+    paths:
+      - 'docs/experiments/catalog-variant-import-plan.py'
+      - '.github/workflows/catalog-variant-import-plan.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: catalog-variants-batch
+          run-id: 47424484977
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: catalog-variants-batch
+      - run: python -m pip install Pillow==11.3.0
+      - run: python docs/experiments/catalog-variant-import-plan.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalog-verified-import
+          path: catalog-verified-import/
+          retention-days: 3
