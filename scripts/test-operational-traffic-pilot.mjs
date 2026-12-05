@@ -142,3 +142,11 @@ assert.match(app,/keys.includes\('customerCatalog'\)&&catalogModeRef.current==='
 assert.match(loader,/\['new','cut','sheetplanner','quotes'\].includes\(page\)/)
 assert.match(loader,/operationalPilot.invalidate\(\);slimPilot.invalidate\(\)/)
 console.log('PASS 16: slim catalog metadata and tokens, full catalog/writes stay on legacy, missing endpoint fallback, image payload rejected, safe navigation')
+
+const trustSource=fs.readFileSync(new URL('../src/trustCatalogEnhancements.js',import.meta.url),'utf8')
+assert.doesNotMatch(trustSource,/from\('app_state'\)/)
+assert.match(trustSource,/p_keys:\['customerReviews'\]/)
+assert.match(trustSource,/visibilityState==='visible'&&document.querySelector\('\.customer-page \.trust-review-grid'\)/)
+assert.match(trustSource,/reviewsLoaded&&now-lastFetch<60000/)
+assert.match(trustSource,/if\(reviewRequest\)return reviewRequest/)
+console.log('PASS: legacy trust enhancement cannot download main state on tab return, even for empty reviews')
