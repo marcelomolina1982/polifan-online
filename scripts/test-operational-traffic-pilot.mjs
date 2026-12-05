@@ -145,3 +145,11 @@ console.log('PASS 16: slim catalog metadata and tokens, full catalog/writes stay
 
 assert.match(app,/catch\(error\)\{if\(request!==requestRef.current\)return;console.error\(error\);setLoadWarning\(/)
 console.log('PASS 17: obsolete navigation does not log errors; active read failures still surface')
+
+const trustSource=fs.readFileSync(new URL('../src/trustCatalogEnhancements.js',import.meta.url),'utf8')
+assert.doesNotMatch(trustSource,/from\('app_state'\)/)
+assert.match(trustSource,/p_keys:\['customerReviews'\]/)
+assert.match(trustSource,/visibilityState==='visible'&&document.querySelector\('\.customer-page \.trust-review-grid'\)/)
+assert.match(trustSource,/reviewsLoaded&&now-lastFetch<60000/)
+assert.match(trustSource,/if\(reviewRequest\)return reviewRequest/)
+console.log('PASS: legacy trust enhancement cannot download main state on tab return, even for empty reviews')
