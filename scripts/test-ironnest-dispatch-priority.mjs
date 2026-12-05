@@ -46,3 +46,13 @@ assertPrefix(all,batches);assert.deepEqual(result.selectedKits.map(k=>k.kitId),[
 all=[...Array.from({length:10},(_,i)=>kit(i,day1,10)),kit(10,day2,12),kit(11,day3,1)]
 reset();result=await solve(all,10,12)
 assertPrefix(all,batches);assert.equal(result.selectedKits.length,12);assert.equal(result.nextDispatchDate,null);console.log('PASS 5: following dates are eligible after the previous date is covered')
+
+all=[...Array.from({length:10},(_,i)=>({...kit(i,day1,8),figure:'Mate'})),{...kit(10,day1,24),figure:'Copa'},{...kit(11,day1,25),figure:'Dinosaurio'},{...kit(12,day2,1),figure:'Estrella'}]
+reset();result=await solve(all,10,10)
+assertPrefix(all,batches);assert.equal(result.selectedKits.length,10);assert.deepEqual(new Set(result.selectedKits.map(k=>k.figure)),new Set(['Mate','Copa','Dinosaurio']));console.log('PASS 6: initial selection includes different shapes from the same dispatch day')
+all=[...Array.from({length:10},(_,i)=>({...kit(i,day1,8),figure:'Mate'})),{...kit(10,day2,10),figure:'Mate'},{...kit(11,day2,24),figure:'Copa'}, {...kit(12,day3,1),figure:'Estrella'}]
+reset();result=await solve(all,10,11)
+assertPrefix(all,batches);assert.equal(result.selectedKits.at(-1).figure,'Copa');console.log('PASS 7: growth tries underrepresented same-day figures before another mate')
+all=Array.from({length:12},(_,i)=>({...kit(i,day1,8),figure:'Mate'}))
+reset();result=await solve(all,10,12)
+assert.equal(result.selectedKits.length,12);console.log('PASS 8: no artificial repeat cap when real orders require many identical figures')
