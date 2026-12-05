@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Title } from '../components/UI'
 import { normalizeFigureKey } from '../lib/inventory'
 import { pendingCutPlan, productionStockSnapshot } from '../lib/cutPlanning'
-import { loadV2Sections } from '../lib/v2Data'
 
 function dateLabel(value){
   if(!value) return 'Sin fecha de entrega'
@@ -11,42 +10,9 @@ function dateLabel(value){
 }
 function componentLabel(component){return component==='tapa'?'Tapa solamente':component==='base'?'Base solamente':''}
 
-export default function CutList({db,goMotor}){
+export default function CutList({db,goMotor,refreshing=false,loadWarning=''}){
   const [selectedDate,setSelectedDate]=useState('')
-  const [liveDb,setLiveDb]=useState(db)
-  const [refreshing,setRefreshing]=useState(false)
-
-  useEffect(()=>{ setLiveDb(db) },[db])
-
-  useEffect(()=>{
-    let alive=true
-    async function refresh(){
-      setRefreshing(true)
-      try{
-        const result=await loadV2Sections(['orders','movements','stockMin','figures','cutBatches'])
-        if(!alive)return
-        setLiveDb(current=>({...current,...result.data}))
-      }catch(error){
-        console.error('No se pudo refrescar Para cortar',error)
-      }finally{
-        if(alive)setRefreshing(false)
-      }
-    }
-    refresh()
-    const onFocus=()=>refresh()
-    const onVisibility=()=>{if(document.visibilityState==='visible')refresh()}
-    window.addEventListener('focus',onFocus)
-    document.addEventListener('visibilitychange',onVisibility)
-    const timer=setInterval(refresh,30000)
-    return()=>{
-      alive=false
-      clearInterval(timer)
-      window.removeEventListener('focus',onFocus)
-      document.removeEventListener('visibilitychange',onVisibility)
-    }
-  },[])
-
-  const allGroups=useMemo(()=>pendingCutPlan(liveDb),[liveDb])
+  const allGroups=useMemo(()=>pendingCutPlan(db),[db])
   const groups=useMemo(()=>allGroups.filter(g=>g.rows.length),[allGroups])
   const overdueGroups=useMemo(()=>groups.filter(g=>g.overdue),[groups])
   const overdueOrders=useMemo(()=>new Set(overdueGroups.flatMap(g=>g.orders)).size,[overdueGroups])
@@ -54,12 +20,12 @@ export default function CutList({db,goMotor}){
   const summaryRows=useMemo(()=>{
     const totals={}
     groups.forEach(g=>g.rows.forEach(r=>{totals[r.figure]=(totals[r.figure]||0)+Number(r.qty||0)}))
-    const inv=Object.fromEntries(productionStockSnapshot(liveDb).map(r=>[normalizeFigureKey(r.figure),r]))
+    const inv=Object.fromEntries(productionStockSnapshot(db).map(r=>[normalizeFigureKey(r.figure),r]))
     return Object.entries(totals).map(([figure,pending])=>{
       const base=inv[normalizeFigureKey(figure)]||{figure,physical:0,inCut:0}
       return {...base,figure,pending}
     }).sort((a,b)=>b.pending-a.pending)
-  },[groups,liveDb])
+  },[groups,db])
 
   const visibleGroups=selectedDate ? groups.filter(g=>g.key===selectedDate) : groups
 
@@ -77,7 +43,7 @@ export default function CutList({db,goMotor}){
 
   return <>
     <Title title="Pedidos para cortar" sub="Fuente operativa en vivo: pedidos activos, inventario producido y piezas ya en corte." actions={<div className="actions"><button className="primary" onClick={goMotor}>Generar placas</button><button className="ghost" onClick={printDailyList}>Imprimir lista</button></div>}/>
-    <div className="notice"><b>{refreshing?'Actualizando producción…':'Producción sincronizada con Supabase'}</b><span>El cálculo conserva la reserva de todos los pedidos activos. Lo producido y lo que ya está En corte se descuentan del faltante para no cortar dos veces.</span></div>
+    <div className="notice"><b>{refreshing?'Actualizando producción…':loadWarning?'No se pudo verificar la actualización; revisá antes de cortar.':'Producción sincronizada con Supabase'}</b><span>El cálculo conserva la reserva de todos los pedidos activos. Lo producido y lo que ya está En corte se descuentan del faltante para no cortar dos veces.</span></div>
     {overdueOrders>0&&<div className="notice" style={{borderColor:'#ef4444'}}><b>⚠ {overdueOrders} pedidos activos con entrega vencida</b><span>Siguen reservando sus piezas porque no existe una salida individual registrada. No se eliminan por fecha automáticamente.</span></div>}
 
     <div className="panel filters cut-date-filter">
