@@ -1,4 +1,5 @@
 import {supabase} from '../supabase'
+import {readConsistentSaveSnapshot} from './consistentSaveSnapshot.mjs'
 import {createOperationalPilot,pilotEnabled} from './operationalTrafficPilot.mjs'
 
 export const PAGE_SECTIONS={
@@ -23,7 +24,7 @@ const inflightSectionLoads=new Map()
 const stableSectionRequest=(keys,fullCatalog)=>JSON.stringify([uniq(keys).sort(),Boolean(fullCatalog)])
 export async function loadRevisions(wanted){const {data,error}=await supabase.rpc('get_v2_section_revisions',{p_keys:wanted});if(error)throw error;return revisionMap(data)}
 async function fallbackSections(wanted,{fullCatalog=false}={}){const [{data,error},revisionResult]=await Promise.all([supabase.from('app_state').select('data,updated_at').eq('id','main').maybeSingle(),supabase.from('app_state_section_revisions').select('section_key,updated_at').in('section_key',wanted)]);if(error)throw error;if(revisionResult.error)throw revisionResult.error;const source=data?.data||{},picked={};for(const key of wanted){if(key==='customerCatalog'&&!fullCatalog){picked[key]=(source.customerCatalog||[]).map(item=>{const copy={...item};delete copy.image;delete copy.imageData;delete copy.photo;return copy})}else picked[key]=source[key]}return{data:picked,updatedAt:data?.updated_at||'',revisions:revisionMap(revisionResult.data)}}
-async function fetchV2Sections(keys,{fullCatalog=false}={}){const wanted=uniq(keys);if(!wanted.length)return{data:{},updatedAt:'',revisions:{}};try{if(fullCatalog&&wanted.includes('customerCatalog')){const normal=wanted.filter(k=>!['customerCatalog','catalogCollections','customerSettings'].includes(k));const [base,full,revisions]=await Promise.all([normal.length?supabase.rpc('get_v2_sections',{p_keys:normal}):Promise.resolve({data:[],error:null}),supabase.rpc('get_v2_catalog_full'),loadRevisions(wanted)]);if(base.error)throw base.error;if(full.error)throw full.error;const baseRow=Array.isArray(base.data)?base.data[0]:base.data,fullRow=Array.isArray(full.data)?full.data[0]:full.data;return{data:{...(baseRow?.data||{}),...(fullRow?.data||{})},updatedAt:fullRow?.updated_at||baseRow?.updated_at||'',revisions}}const [sections,revisions]=await Promise.all([supabase.rpc('get_v2_sections',{p_keys:wanted}),loadRevisions(wanted)]);if(sections.error)throw sections.error;const row=Array.isArray(sections.data)?sections.data[0]:sections.data;return{data:row?.data||{},updatedAt:row?.updated_at||'',revisions}}catch(error){if(!isSchemaCacheError(error))throw error;console.warn('V2 section RPC unavailable; using safe fallback once.',error);return fallbackSections(wanted,{fullCatalog})}}
+async function fetchV2Sections(keys,{fullCatalog=false,strictSnapshot=false}={}){const wanted=uniq(keys);if(!wanted.length)return{data:{},updatedAt:'',revisions:{}};try{if(fullCatalog&&wanted.includes('customerCatalog')){const normal=wanted.filter(k=>!['customerCatalog','catalogCollections','customerSettings'].includes(k));const [base,full,revisions]=await Promise.all([normal.length?supabase.rpc('get_v2_sections',{p_keys:normal}):Promise.resolve({data:[],error:null}),supabase.rpc('get_v2_catalog_full'),loadRevisions(wanted)]);if(base.error)throw base.error;if(full.error)throw full.error;const baseRow=Array.isArray(base.data)?base.data[0]:base.data,fullRow=Array.isArray(full.data)?full.data[0]:full.data;return{data:{...(baseRow?.data||{}),...(fullRow?.data||{})},updatedAt:fullRow?.updated_at||baseRow?.updated_at||'',revisions}}const [sections,revisions]=await Promise.all([supabase.rpc('get_v2_sections',{p_keys:wanted}),loadRevisions(wanted)]);if(sections.error)throw sections.error;const row=Array.isArray(sections.data)?sections.data[0]:sections.data;return{data:row?.data||{},updatedAt:row?.updated_at||'',revisions}}catch(error){if(strictSnapshot||!isSchemaCacheError(error))throw error;console.warn('V2 section RPC unavailable; using safe fallback once.',error);return fallbackSections(wanted,{fullCatalog})}}
 function legacyLoadV2Sections(keys,{fullCatalog=false}={}){
   const wanted=uniq(keys)
   if(!wanted.length)return Promise.resolve({data:{},updatedAt:'',revisions:{}})
@@ -48,6 +49,9 @@ export function loadV2Sections(keys,options={}){
  const wanted=uniq(keys)
  if(options.slimCatalog&&wanted.includes('customerCatalog')&&!options.fullCatalog)return slimPilot.load(wanted,options)
  return operationalPilot.load(wanted,options)
+}
+export function loadV2SectionsForSave(keys,{fullCatalog=false}={}){
+ return readConsistentSaveSnapshot(keys,{readRevisions:loadRevisions,readSections:wanted=>fetchV2Sections(wanted,{fullCatalog,strictSnapshot:true})})
 }
 export function resetOperationalPilot(){operationalPilot.reset();slimPilot.reset()}
 export function invalidateOperationalPilot(){operationalPilot.invalidate();slimPilot.invalidate()}
