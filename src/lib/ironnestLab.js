@@ -117,24 +117,40 @@ function kitAreaScore(kit){
 }
 
 function kitPriority(k){return Number(k?.priority??999999)}
+// Dispatch date is the primary constraint, not a packing preference. Missing
+// or malformed dates sort last. Within a date, geometry may choose any kit.
+function dispatchDay(k){
+  const value=String(k?.date||'').slice(0,10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(value)?value:'9999-12-31'
+}
+function byDispatch(a,b){return dispatchDay(a).localeCompare(dispatchDay(b))}
+function byDispatchPriority(a,b){return byDispatch(a,b)||kitPriority(a)-kitPriority(b)}
+function byDispatchCompact(a,b){return byDispatch(a,b)||kitAreaScore(a)-kitAreaScore(b)||kitPriority(a)-kitPriority(b)}
+function respectsDispatchPrefix(picked,all){
+  const ids=new Set(picked.map(k=>String(k.kitId)))
+  const remaining=all.filter(k=>!ids.has(String(k.kitId)))
+  // A later day may enter only once every eligible kit from earlier days
+  // is included. Same-day alternatives remain unrestricted.
+  return !remaining.length||!picked.some(k=>dispatchDay(k)>dispatchDay(remaining[0]))
+}
 
 function uniqueKitVariants(kits,target){
-  const ordered=[...(kits||[])].sort((a,b)=>kitPriority(a)-kitPriority(b))
+  const ordered=[...(kits||[])].sort(byDispatchPriority)
   const variants=[],seen=new Set()
   const push=(label,list)=>{
     const picked=list.slice(0,target)
-    if(picked.length!==target||completeKitPieceCount(picked)>60)return
+    if(picked.length!==target||completeKitPieceCount(picked)>60||!respectsDispatchPrefix(picked,ordered))return
     const key=picked.map(k=>k.kitId).sort().join('|')
     if(seen.has(key))return
     seen.add(key);variants.push({key,label,kits:picked})
   }
   push('prioridad',ordered)
   const urgent=ordered.slice(0,Math.max(target,Math.ceil(target*2.2)))
-  push('urgentes compactos',[...urgent].sort((a,b)=>kitAreaScore(a)-kitAreaScore(b)||kitPriority(a)-kitPriority(b)))
-  push('compactos globales',[...ordered].sort((a,b)=>kitAreaScore(a)-kitAreaScore(b)||kitPriority(a)-kitPriority(b)))
+  push('compactos por despacho',[...urgent].sort(byDispatchCompact))
+  push('compactos por fecha',[...ordered].sort(byDispatchCompact))
   const keep=Math.min(Math.max(2,Math.floor(target/3)),target)
   const first=ordered.slice(0,keep),firstIds=new Set(first.map(k=>String(k.kitId)))
-  const compactRest=ordered.filter(k=>!firstIds.has(String(k.kitId))).sort((a,b)=>kitAreaScore(a)-kitAreaScore(b)||kitPriority(a)-kitPriority(b))
+  const compactRest=ordered.filter(k=>!firstIds.has(String(k.kitId))).sort(byDispatchCompact)
   push('prioridad + compactos',[...first,...compactRest])
   return variants
 }
@@ -148,7 +164,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   onJobStarted,
   pollMs=1500
 }={}){
-  const ordered=[...(Array.isArray(kits)?kits:[])].sort((a,b)=>kitPriority(a)-kitPriority(b))
+  const ordered=[...(Array.isArray(kits)?kits:[])].sort(byDispatchPriority)
   if(!ordered.length)throw new Error('No hay kits completos para calcular.')
 
   const startedOverall=Date.now()
@@ -222,9 +238,12 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   let selectedIds=new Set(best.selectedKits.map(k=>String(k.kitId)))
   const growthLimit=Math.min(Number(maxGrowth)||16,ordered.length)
   while(best.selectedKits.length<growthLimit&&Date.now()-startedOverall<MAX_TOTAL_SOLVE_MS){
-    const extras=ordered.filter(k=>!selectedIds.has(String(k.kitId)))
-    if(!extras.length)break
-    const compactExtras=[...extras].sort((a,b)=>kitAreaScore(a)-kitAreaScore(b)||kitPriority(a)-kitPriority(b))
+    const remaining=ordered.filter(k=>!selectedIds.has(String(k.kitId)))
+    if(!remaining.length)break
+    // Never jump to a later dispatch day just because a smaller kit fits.
+    const earliest=dispatchDay(remaining[0])
+    const extras=remaining.filter(k=>dispatchDay(k)===earliest)
+    const compactExtras=[...extras].sort(byDispatchCompact)
     const candidates=[],seen=new Set()
     // El solver es heurístico: una combinación que entró en una ejecución puede
     // fallar en otra si llegamos a ella por una base distinta. Antes de abandonar
@@ -256,5 +275,8 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
     best=grown
     selectedIds=new Set(best.selectedKits.map(k=>String(k.kitId)))
   }
-  return {...best,requestedComplete:baseTarget,fallbackUsed:best.selectedKits.length<baseTarget}
+  if(!respectsDispatchPrefix(best.selectedKits,ordered))throw new Error('La placa saltea pedidos con despacho anterior. No se certificó.')
+  const unselected=ordered.filter(k=>!selectedIds.has(String(k.kitId)))
+  const nextDispatchDate=unselected.length?dispatchDay(unselected[0]):null
+  return {...best,requestedComplete:baseTarget,fallbackUsed:best.selectedKits.length<baseTarget,nextDispatchDate:nextDispatchDate==='9999-12-31'?null:nextDispatchDate}
 }
