@@ -232,7 +232,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
     const variants=uniqueKitVariants(ordered,count)
     // Reserve time for at least a few smaller attempts, but retain the
     // production solver's normal budget for the first two sizes.
-    const reserve=Math.min(NINE_FALLBACK_RESERVE_MS,(targets.length-t-1)*MIN_ATTEMPT_MS)
+    const reserve=count===10?NINE_FALLBACK_RESERVE_MS:Math.min(NINE_FALLBACK_RESERVE_MS,(targets.length-t-1)*MIN_ATTEMPT_MS)
     let geometricFailure=false
     for(const variant of variants){
       const remaining=MAX_TOTAL_SOLVE_MS-reserve-(Date.now()-startedOverall)
