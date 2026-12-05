@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict'
+import {queueFingerprint,recoverySelection} from '../src/lib/ironnestDispatchRecovery.mjs'
+const kit=(id,date,svg='<svg/>')=>({kitId:id,figure:id,date,parts:[{instanceId:id+'-p0',role:'tapa',sourceWidthCm:10,sourceHeightCm:12,svgText:svg},{instanceId:id+'-p1',role:'base',sourceWidthCm:10,sourceHeightCm:12,svgText:svg}]})
+const a=kit('a','2026-12-04'),b=kit('b','2026-12-05'),c=kit('c','2026-12-07')
+const all=[a,b,c]
+const placements=kits=>kits.flatMap(k=>k.parts.map(p=>({instanceId:p.instanceId,kitId:k.kitId})))
+const h=await queueFingerprint(all,1)
+assert.match(h,/^[a-f0-9]{64}$/)
+assert.equal(await queueFingerprint(structuredClone(all),1),h)
+assert.notEqual(await queueFingerprint(all,2),h)
+assert.notEqual(await queueFingerprint([a,{...b,date:'2026-12-06'},c],1),h)
+assert.notEqual(await queueFingerprint([a,kit('b','2026-12-05','<svg>new</svg>'),c],1),h)
+assert.notEqual(await queueFingerprint([b,a,c],1),h)
+assert.equal(recoverySelection(all,['a','c']),null)
+assert.equal(recoverySelection(all,['a','a']),null)
+assert.equal(recoverySelection(all,['a','missing']),null)
+assert.deepEqual(recoverySelection(all,['a','b'],placements([a,b])),[a,b])
+assert.equal(recoverySelection(all,['a','b'],placements([a,b]).slice(1)),null)
+assert.equal(recoverySelection(all,['a','b'],placements([a,b]).map(p=>({...p,kitId:'c'}))),null)
+assert.equal(recoverySelection(all,['a','b'],[...placements([a]),...placements([a])]),null)
+console.log('PASS: recovery fingerprints, changed dates and SVGs, chronological selection and exact complete placements')
