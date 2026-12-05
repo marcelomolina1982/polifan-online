@@ -16,4 +16,5 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: node scripts/test-ironnest-dispatch-priority.mjs
+      - run: node scripts/test-ironnest-dispatch-recovery.mjs
       - run: npm run build
