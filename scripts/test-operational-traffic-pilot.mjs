@@ -59,7 +59,7 @@ console.log('PASS 9: late response after logout cannot enter cache')
 const app=fs.readFileSync(new URL('../src/AppV2.jsx',import.meta.url),'utf8')
 const loader=fs.readFileSync(new URL('../src/lib/v2Data.js',import.meta.url),'utf8')
 assert.match(app,/loadV2Sections\(missing,\{fullCatalog:full,navigation:true,session,slimCatalog\}\)/)
-assert.match(app,/latestResult=await loadV2Sections\(keys,\{fullCatalog:keys\.includes/)
+assert.match(app,/latestResult=await loadV2SectionsForSave\(keys,\{fullCatalog:keys\.includes/)
 assert.match(app,/await patchV2Sections\(patch,session\?\.user\?\.id,latestResult\.revisions\);invalidateOperationalPilot\(\)/)
 assert.match(loader,/supabase\.rpc\('patch_v2_sections_cas',args\)/)
 assert.match(app,/setPilotEnabled\(window.sessionStorage,false\)/)
@@ -179,3 +179,28 @@ assert.equal(finishedCutConflict([oldBatch],[oldBatch,{id:'manual',number:'002',
 assert.match(finishedCutConflict([], [newBatch,finished('duplicate','003','job-new')],[]),/ya está registrado/)
 assert.match(app,/finishedCutConflict\(baseline.cutBatches\|\|\[\],next.cutBatches\|\|\[\],latest.cutBatches\|\|\[\]\)/)
 console.log('PASS: simultaneous different-ID registrations reject duplicate IronNest jobs and plate numbers before CAS')
+
+const {readConsistentSaveSnapshot}=await import('../src/lib/consistentSaveSnapshot.mjs')
+const oldRevision='2026-12-05T13:00:00.123456Z',newRevision='2026-12-05T13:00:00.123457Z'
+const snapshot=(rev,qty)=>({data:{orders:[{id:'order',qty}]},revisions:{orders:rev}})
+let revisionReads=0,sectionReads=0
+const race=await readConsistentSaveSnapshot(['orders'],{
+ readRevisions:async()=>({orders:++revisionReads===1?oldRevision:newRevision}),
+ readSections:async()=>++sectionReads===1?snapshot(newRevision,1):snapshot(newRevision,2)
+})
+assert.equal(sectionReads,2)
+assert.equal(race.data.orders[0].qty,2)
+assert.equal(race.revisions.orders,newRevision)
+assert.equal(revisionReads,4)
+let writes=0
+await assert.rejects(async()=>{const consistent=await readConsistentSaveSnapshot(['orders'],{
+ readRevisions:async()=>({orders:newRevision}),readSections:async()=>snapshot(oldRevision,1)
+});writes++;return consistent},/modificó los datos/)
+assert.equal(writes,0)
+await assert.rejects(readConsistentSaveSnapshot(['orders'],{readRevisions:async()=>({}),readSections:async()=>snapshot(oldRevision,1)}),/Faltan revisiones/)
+await assert.rejects(readConsistentSaveSnapshot(['orders'],{readRevisions:async()=>({orders:oldRevision}),readSections:async()=>({data:{},revisions:{orders:oldRevision}})}),/incompleta/)
+const safe=await readConsistentSaveSnapshot(['orders'],{readRevisions:async()=>({orders:oldRevision}),readSections:async()=>snapshot(oldRevision,7)})
+assert.equal(safe.data.orders[0].qty,7)
+assert.match(loader,/fetchV2Sections\(wanted,\{fullCatalog,strictSnapshot:true\}\)/)
+assert.match(loader,/strictSnapshot\|\|!isSchemaCacheError\(error\)/)
+console.log('PASS: save snapshot rejects a newer revision paired with stale data, retries once, fails closed on missing sections and preserves CAS')
