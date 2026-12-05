@@ -195,8 +195,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
 
   const startedOverall=Date.now()
   const MAX_TOTAL_SOLVE_MS=8*60*1000
-  // Reservar tiempo para ensayar 9 figuras completas si las 10 no entran.
-  // Antes, los intentos de 10 podían agotar los 8 minutos disponibles.
+  // Reservar tiempo para buscar una base reducida certificada.
   const NINE_FALLBACK_RESERVE_MS=200000
   const MIN_ATTEMPT_MS=25000
   const baseTarget=Math.min(Math.max(1,Number(targetComplete)||10),10,ordered.length)
@@ -209,10 +208,12 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
     })
     // Una figura sólo cuenta si se recibió CADA una de sus piezas.
     // Nunca convertir un resultado parcial en una placa certificada.
-    const expected=new Set(batch.flatMap(k=>(k.parts||[]).map(p=>String(p.instanceId))))
+    const expectedMap=new Map(batch.flatMap(k=>(k.parts||[]).map(p=>[String(p.instanceId),String(k.kitId)])))
+    const expected=new Set(expectedMap.keys())
     const received=(result.placements||[]).map(p=>String(p.instanceId||''))
     if(!result.ok||!result.layoutValidation?.ok||received.length!==expected.size||
-       new Set(received).size!==expected.size||received.some(id=>!expected.has(id)))
+       new Set(received).size!==expected.size||received.some(id=>!expected.has(id))||
+       (result.placements||[]).some(p=>expectedMap.get(String(p.instanceId))!==String(p.kitId)))
       throw new Error(result.error||'IronNest devolvió piezas incompletas o sin certificar.')
     const ids=new Set((result.placements||[]).map(p=>String(p.kitId||'')).filter(Boolean))
     const selected=batch.filter(k=>ids.has(String(k.kitId)))
@@ -220,41 +221,34 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
     return {...result,selectedKits:selected,kitCount:selected.length}
   }
 
-  // La prioridad define qué figuras deben intentarse primero, pero no obliga a
-  // que las primeras 10 sean geométricamente compatibles. Probamos unas pocas
-  // variantes determinísticas de 10 y conservamos la primera certificada.
-  const baseVariants=uniqueKitVariants(ordered,baseTarget)
+  // If a fully finished solve explicitly reports geometric incompleteness,
+  // search a smaller urgent batch. Never start a replacement for a live job,
+  // and never relax the date prefix or geometric certificate.
   let lastBaseError=null
-  let placementFailureSeen=false
   const incompletePlacement=error=>/IronNest acomodo \d+ piezas, pero faltaron \d+|IronNest no devolvió el lote completo/i.test(String(error?.message||''))
-  const reserved=baseTarget===10?NINE_FALLBACK_RESERVE_MS:0
-  for(const variant of baseVariants){
-    const baseRemaining=MAX_TOTAL_SOLVE_MS-reserved-(Date.now()-startedOverall)
-    if(baseRemaining<MIN_ATTEMPT_MS)break
-    try{
-      best=await solveBatch(variant.kits,`base productiva · ${variant.label}`,Math.min(135000,baseRemaining))
-      break
-    }catch(error){
-      if(isIronNestTransientError(error)||error?.name==='AbortError')throw error
-      if(incompletePlacement(error))placementFailureSeen=true
-      lastBaseError=error
-    }
-  }
-  // Un error geométrico de 10 figuras abre una alternativa de 9 completas,
-  // pero sólo si queda tiempo suficiente y la certificación valida TODO.
-  if(!best&&baseTarget===10&&placementFailureSeen){
-    const fallbackVariants=uniqueKitVariants(ordered,9)
-    for(const variant of fallbackVariants){
-      const fallbackRemaining=MAX_TOTAL_SOLVE_MS-(Date.now()-startedOverall)
-      if(fallbackRemaining<MIN_ATTEMPT_MS)break
+  const targets=[...new Set([baseTarget,...[9,8,6,4,2,1].filter(n=>n<baseTarget)])]
+  for(let t=0;t<targets.length&&!best;t++){
+    const count=targets[t]
+    const variants=uniqueKitVariants(ordered,count)
+    // Reserve time for at least a few smaller attempts, but retain the
+    // production solver's normal budget for the first two sizes.
+    const reserve=Math.min(NINE_FALLBACK_RESERVE_MS,(targets.length-t-1)*MIN_ATTEMPT_MS)
+    let geometricFailure=false
+    for(const variant of variants){
+      const remaining=MAX_TOTAL_SOLVE_MS-reserve-(Date.now()-startedOverall)
+      if(remaining<MIN_ATTEMPT_MS)break
       try{
-        best=await solveBatch(variant.kits,`base alternativa certificada de 9 · ${variant.label}`,Math.min(135000,fallbackRemaining))
+        best=await solveBatch(variant.kits,count===baseTarget?`base productiva · ${variant.label}`:`base alternativa certificada de ${count} · ${variant.label}`,Math.min(135000,remaining))
         break
       }catch(error){
         if(isIronNestTransientError(error)||error?.name==='AbortError')throw error
+        if(incompletePlacement(error))geometricFailure=true
         lastBaseError=error
       }
     }
+    // Missing variants (e.g. the 60-piece cap) also allow a smaller batch.
+    // A non-geometric error must not be mistaken for a proof of non-fit.
+    if(!best&&variants.length&&!geometricFailure)break
   }
   if(!best)throw lastBaseError||new Error('IronNest no encontró una combinación válida de figuras completas.')
 
