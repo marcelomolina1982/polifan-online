@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Title} from '../components/UI'
 import {pendingCutByDelivery,normalizeFigureKey} from '../lib/inventory'
 import {today} from '../lib/format'
+import {queueFingerprint,recoverySelection} from '../lib/ironnestDispatchRecovery.mjs'
 import {solveCompleteKitsWithIronNestLab,resumeIronNestLabJob,isIronNestTransientError} from '../lib/ironnestLab'
 
 const LAB_STORAGE='polifan-motor-lab-last-plan-v5'
@@ -112,7 +113,7 @@ function unitsForMultiplier(units,multiplier){
   if(m<=1)return units.slice()
   const seen=new Map()
   return units.filter(unit=>{
-    const key=normalizeFigureKey(unit.figure)
+    const key=JSON.stringify([normalizeFigureKey(unit.figure),unit.repairComponent||'complete'])
     const n=seen.get(key)||0
     seen.set(key,n+1)
     return n%m===0
@@ -196,8 +197,14 @@ export default function MotorDefinitivo({db,onSave}){
     if(!active?.jobId)return
     const multiplier=Math.max(1,Number(active.multiplier||1))
     const designUnits=unitsForMultiplier(pending.units,multiplier),industrial=buildIndustrialKits(designUnits)
-    const selectedKits=(active.kitIds||[]).map(id=>industrial.kits.find(k=>String(k.kitId)===String(id))).filter(Boolean)
-    if(!selectedKits.length){clearActiveJob();setActiveJob(null);return}
+    let fingerprint=''
+    try{fingerprint=await queueFingerprint(industrial.kits,multiplier)}catch{}
+    const selectedKits=recoverySelection(industrial.kits,active.kitIds)
+    if(!fingerprint||active.queueFingerprint!==fingerprint||!selectedKits){
+      clearActiveJob();setActiveJob(null);clearGenerationSession();setGenerationSession(null);setBusy(false)
+      setProgress('La cola de despacho o los SVG cambiaron desde el cálculo anterior. Generá una placa nueva; no se registró ningún corte.')
+      return
+    }
     const overallStartedAt=Number(active.overallStartedAt||active.startedAt||Date.now()),jobStartedAt=Number(active.jobStartedAt||active.startedAt||Date.now())
     const recoveryAge=Math.max(0,Date.now()-jobStartedAt)
     if(recoveryAge>=MAX_RECOVERY_AGE_MS){
@@ -212,6 +219,7 @@ export default function MotorDefinitivo({db,onSave}){
       const data=await resumeIronNestLabJob(active.jobId,{startedAt:jobStartedAt,timeoutMs:MAX_RECOVERY_AGE_MS,onProgress:p=>{setElapsed(Math.round((Date.now()-overallStartedAt)/1000));setProgress(p?.stage||'Recuperando trabajo IronNest…')}})
       const validation=data?.layoutValidation||{},minGap=Number(validation.minimumMeasuredGapMm),conflicts=Number(validation.conflicts??validation.collisionCount??0),border=Number((validation.strictOutsidePlate||[]).length+(validation.outsidePlate||[]).length)
       if(!data?.ok||!validation.ok||!Number.isFinite(minGap)||minGap<REQUIRED_GAP_MM||conflicts!==0||border!==0)throw new Error(data?.error||'El trabajo recuperado no superó la certificación geométrica.')
+      if(!recoverySelection(industrial.kits,active.kitIds,data.placements))throw new Error('El trabajo recuperado no coincide con sus piezas y fechas originales.')
       const selectedUnits=selectedKits.map(k=>industrial.unitMap.get(String(k.kitId))).filter(Boolean),composed=composeIndustrialSvg(data.placements||[],industrial.partMap),produced=Math.min(pending.units.length,selectedUnits.length*multiplier)
       const plan={id:crypto.randomUUID(),jobId:String(active.jobId),createdAt:new Date().toISOString(),number:1,units:selectedUnits,summary:summarizeUnits(selectedUnits),date:selectedUnits.map(u=>u.date).filter(Boolean).sort()[0]||today(),registered:false,deferred:Math.max(0,pending.units.length-produced),status:'CERTIFICADO',minGap:minGap.toFixed(4),conflicts:0,border:0,seconds:Number(data.elapsedSeconds||0).toFixed(2),svgText:composed,error:'',density:Number(data.geometricOccupancyPct??0),stripWidthMm:Number(data.usedWidthMm||0),industrialSeconds:Number(data.elapsedSeconds||0),rotationStep:'IronNest',reachedMinimum:selectedUnits.length>=10,candidatePool:industrial.kits.length,rejectedCount:Math.max(0,industrial.kits.length-selectedUnits.length),source:'IronNest producción · trabajo recuperado',warning:selectedUnits.length<10?'Placa de 9 figuras completas certificadas; revisá antes de registrar el corte.':'',partialExtra:null,targetDensityReached:null,fixedHoleFill:false,multiplier,produced}
       setPlans([plan]);savePlans([plan]);clearActiveJob();setActiveJob(null);const finishedSession={...(loadGenerationSession()||{}),sessionId:active.sessionId||active.jobId,jobId:String(active.jobId),multiplier:Number(active.multiplier||1),status:'finished',finishedAt:Date.now()};saveGenerationSession(finishedSession);setGenerationSession(finishedSession);setProgress(`IronNest recuperado · ${selectedUnits.length} figuras completas · gap ${minGap.toFixed(4)} mm`)
@@ -221,7 +229,7 @@ export default function MotorDefinitivo({db,onSave}){
       const fv=fallback?.layoutValidation||{}
       const fallbackGap=Number(fv.minimumMeasuredGapMm),fallbackConflicts=Number(fv.conflicts??fv.collisionCount??0),fallbackBorder=Number((fv.strictOutsidePlate||[]).length+(fv.outsidePlate||[]).length)
       const fallbackIds=(fallback?.selectedKits||[]).map(k=>String(k.kitId))
-      const fallbackKits=fallbackIds.map(id=>industrial.kits.find(k=>String(k.kitId)===id)).filter(Boolean)
+      const fallbackKits=recoverySelection(industrial.kits,fallbackIds,fallback?.placements)||[]
       if(!isIronNestTransientError(error)&&fallback?.ok&&fv.ok&&fallbackKits.length>=Math.min(9,industrial.kits.length)&&Number.isFinite(fallbackGap)&&fallbackGap>=REQUIRED_GAP_MM&&fallbackConflicts===0&&fallbackBorder===0){
         const fallbackUnits=fallbackKits.map(k=>industrial.unitMap.get(String(k.kitId))).filter(Boolean)
         const composed=composeIndustrialSvg(fallback.placements||[],industrial.partMap),produced=Math.min(pending.units.length,fallbackUnits.length*multiplier)
@@ -245,10 +253,11 @@ export default function MotorDefinitivo({db,onSave}){
   const started=Date.now()
   setProgress(`Modo PLACA ×${multiplier} · IronNest · buscando 10 figuras completas…`)
   try{
+    const fingerprint=await queueFingerprint(industrial.kits,multiplier)
     const data=await solveCompleteKitsWithIronNestLab(industrial.kits,{
       targetComplete:Math.min(10,industrial.kits.length),maxGrowth:16,optimizationMode:'fast',
       onProgress:p=>{setElapsed(Math.round((Date.now()-started)/1000));setProgress(p?.stage||'IronNest calculando…')},
-      onJobStarted:j=>{const active={jobId:j.jobId,kitIds:j.kitIds||[],multiplier,startedAt:started,overallStartedAt:started,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null};saveActiveJob(active);setActiveJob(active)}
+      onJobStarted:j=>{const active={jobId:j.jobId,kitIds:j.kitIds||[],queueFingerprint:fingerprint,multiplier,startedAt:started,overallStartedAt:started,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null};saveActiveJob(active);setActiveJob(active)}
     })
     const validation=data?.layoutValidation||{}
     if(!data?.ok||!validation.ok)throw new Error(data?.error||'IronNest no devolvió una placa geométricamente válida.')
@@ -310,13 +319,13 @@ export default function MotorDefinitivo({db,onSave}){
   }
 
   return <>
-    <Title title="Generar placas · Motor IronNest + Certificador" sub="IronNest prioriza figuras completas y después intenta agregar más mientras entren físicamente dentro de la placa." actions={<button className="primary" disabled={busy||!pending.units.length} onClick={()=>setChoosingMode(true)}>{busy?'Calculando…':'Generar una placa'}</button>}/>
+    <Title title="Generar placas · Motor IronNest + Certificador" sub="IronNest prioriza el despacho más próximo y combina figuras completas sin saltear fechas pendientes." actions={<button className="primary" disabled={busy||!pending.units.length} onClick={()=>setChoosingMode(true)}>{busy?'Calculando…':'Generar una placa'}</button>}/>
     {choosingMode&&<div className="panel" style={{border:'2px solid #d92d8a'}}><b className="block big">¿Qué vas a cortar?</b><span className="block" style={{margin:'8px 0 14px'}}>Elegilo antes de diseñar para que IronNest calcule las cantidades correctas.</span><div className="row-actions"><button className="ghost" onClick={()=>generateAutomatic(1)}>Placa simple · ×1</button><button className="primary" onClick={()=>generateAutomatic(2)}>Placa doble · ×2</button><button className="primary" onClick={()=>generateAutomatic(3)}>Placa triple · ×3</button><button className="primary" onClick={()=>generateAutomatic(4)}>Placa cuádruple · ×4</button><button className="ghost" onClick={()=>setChoosingMode(false)}>Cancelar</button></div><small className="block" style={{marginTop:10}}>Elegí ×1, ×2, ×3 o ×4 según cuántas copias vas a cortar físicamente de la misma placa.</small></div>}
     <div className="notice"><b>Motor IronNest de producción</b><span>La placa real es 1230 × 580 mm. IronNest sólo acepta placas que superan la validación geométrica y conservan figuras completas.</span></div>
     <div className="panel"><div className="form-grid">
       <div><small>Figuras pendientes con SVG</small><b className="block big">{pending.units.length}</b></div>
       <div><small>Figuras sin SVG completo</small><b className={'block big '+(pending.missing.length?'red-text':'green-text')}>{pending.missing.reduce((a,x)=>a+x.qty,0)}</b></div>
-      <div><small>Criterio productivo</small><b className="block big">10 base · crecer mientras entre</b><small className="block">si no entran 10, ofrecer 9 completas certificadas con aviso</small><small className="block">objetivo ≥75%, sin descartar 11/12 válidas</small></div>
+      <div><small>Criterio productivo</small><b className="block big">Despacho primero · 10 base</b><small className="block">si no entran 10, ofrecer 9 completas certificadas con aviso</small><small className="block">optimizar ocupación dentro de la fecha prioritaria</small></div>
       <div><small>Arquitectura</small><b className="block big">IronNest · certificación geométrica</b></div>
     </div>
     {pending.missing.length>0&&<div className="notice" style={{marginTop:12,marginBottom:0}}><b>Faltan SVG en Biblioteca</b><span>{pending.missing.map(x=>`${x.figure} × ${x.qty}`).join(' · ')}</span></div>}
