@@ -43,7 +43,7 @@ try{
  assert.equal(await page.locator('nav').getByText('Generar placas',{exact:false}).count(),0)
  assert.equal(await page.locator('nav').getByText('Solicitudes web',{exact:false}).count(),0)
  const dataCalls=()=>calls.filter(p=>p.startsWith('/rest/v1/')).length
- const before=dataCalls()
+ const before=dataCalls(),beforePaths=calls.length
  // Simulate browser visibility changes without changing the real clock or contacting a server.
  await page.evaluate(()=>{
    const now=Date.now.bind(Date);let offset=0,hidden=false
@@ -54,15 +54,16 @@ try{
    window.testVisibility(true);window.testVisibility(false,5000)
  })
  await page.waitForTimeout(350)
- assert.equal(dataCalls(),before,'short tab switch sent data requests')
- assert.equal(await page.locator('.v2-boot').count(),0)
+ assert.equal(dataCalls(),before,'short tab switch sent data requests: '+JSON.stringify(calls.slice(beforePaths)))
+ assert.equal(await page.getByText('Preparando tu espacio de trabajo',{exact:true}).count(),0)
  console.log('PASS: real Chromium app remains mounted after short simulated tab switch, zero data requests')
  changed=true
  await page.evaluate(()=>{window.testVisibility(true);window.testVisibility(false,121000)})
  await page.getByRole('button',{name:'Actualizar · cambios disponibles'}).waitFor()
  assert.equal(dataCalls(),before+1,'long absence must only check revisions')
  assert.equal(calls.at(-1),'/rest/v1/rpc/get_v2_section_revisions')
- assert.equal(await page.locator('.v2-boot').count(),0)
+ assert.ok(!calls.includes('/rest/v1/app_state'),'hidden full-state download detected')
+ assert.equal(await page.getByText('Preparando tu espacio de trabajo',{exact:true}).count(),0)
  console.log('PASS: long simulated absence detects changes with one metadata request and no boot screen')
  await page.locator('nav button').filter({hasText:'Nuevo pedido'}).click()
  await page.locator('.sync').filter({hasText:'Sincronizado'}).waitFor()
@@ -72,4 +73,4 @@ try{
  assert.deepEqual(errors,[],'uncaught browser errors')
  assert.deepEqual(unexpected,[],'unexpected external requests were blocked')
  console.log('PASS: no production requests, no remote motor and no writes')
-}finally{await browser.close()}
+}catch(e){console.error('Fixture request paths:',JSON.stringify(calls),'unexpected:',JSON.stringify(unexpected),'browser errors:',JSON.stringify(errors));throw e}finally{await browser.close()}
