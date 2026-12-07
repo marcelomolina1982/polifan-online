@@ -1,0 +1,16 @@
+name: Verify catalog authorization bridge
+on:
+  push:
+    branches: [verify-catalog-traffic-20261207]
+    paths: ['scripts/verify-r2-auth-bridge.py','.github/workflows/verify-r2-auth-bridge.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/verify-r2-auth-bridge.py
