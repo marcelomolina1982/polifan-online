@@ -1,0 +1,16 @@
+name: Check deployed R2 upload access controls
+on:
+  push:
+    branches: [verify-catalog-traffic-20261207]
+    paths: ['scripts/check-r2-worker.py','.github/workflows/check-r2-worker.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check-r2-worker.py
