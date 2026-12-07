@@ -1,15 +1,15 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Title } from '../components/UI'
 import { catalogProducts, catalogCategories, normalizeCatalogProducts } from '../lib/catalog'
 import { catalogImages } from '../lib/catalogImages'
 import { money } from '../lib/format'
-import { catalogFileToDataUrl } from '../lib/catalogImageOptimize.mjs'
+import { uploadCatalogFile, validateCatalogFile } from '../lib/catalogR2Upload.mjs'
+import { supabase } from '../supabase'
 
 const editableCategories = catalogCategories.filter(c => c !== 'Todos')
 const emptyForm = { id:'', name:'', measure:'', category:'Carameleras', image:'', fixedPrice:'', priceUnit:'', price11:'', price21:'', price6:'', price12:'', price100:'', active:true, productionType:'simple' }
 const slug = text => String(text||'producto').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
 
-const resizeImage = catalogFileToDataUrl
 
 export default function CatalogAdmin({db,onSave}){
   const products = normalizeCatalogProducts(db.customerCatalog?.length ? db.customerCatalog : catalogProducts)
@@ -17,24 +17,34 @@ export default function CatalogAdmin({db,onSave}){
   const [form,setForm]=useState(emptyForm)
   const [search,setSearch]=useState('')
   const [savingImage,setSavingImage]=useState(false)
+  const [pendingPhoto,setPendingPhoto]=useState(null)
+  const pendingId=useRef(''), busy=useRef(false)
+  const preview=useMemo(()=>pendingPhoto?URL.createObjectURL(pendingPhoto):'', [pendingPhoto])
+  useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview)},[preview])
   const [exportingPdf,setExportingPdf]=useState(false)
   const filtered=useMemo(()=>products.filter(p=>`${p.name} ${p.category} ${p.measure}`.toLowerCase().includes(search.toLowerCase())),[products,search])
-  const update=(field,value)=>setForm(v=>({...v,[field]:value}))
+  const update=(field,value)=>{if(!busy.current)setForm(v=>({...v,[field]:value}))}
 
-  async function chooseImage(e){
-    const file=e.target.files?.[0]; if(!file)return
-    if(!file.type.startsWith('image/'))return alert('Elegí una imagen JPG, PNG o WEBP.')
-    setSavingImage(true)
-    try{update('image',await resizeImage(file))}catch{alert('No se pudo procesar la imagen.')}finally{setSavingImage(false)}
+  function chooseImage(e){
+    const file=e.target.files?.[0]; e.target.value=''
+    if(!file||busy.current)return
+    try{validateCatalogFile(file);setPendingPhoto(file)}catch(error){alert(error.message)}
   }
-  function edit(product){setForm({...emptyForm,...product,fixedPrice:product.fixedPrice||'',priceUnit:product.priceUnit||'',price11:product.price11||'',price21:product.price21||'',price6:product.price6||'',price12:product.price12||'',price100:product.price100||''}); window.scrollTo({top:0,behavior:'smooth'})}
-  function clear(){setForm(emptyForm)}
+  function edit(product){if(busy.current)return;setPendingPhoto(null);pendingId.current='';setForm({...emptyForm,...product,fixedPrice:product.fixedPrice||'',priceUnit:product.priceUnit||'',price11:product.price11||'',price21:product.price21||'',price6:product.price6||'',price12:product.price12||'',price100:product.price100||''}); window.scrollTo({top:0,behavior:'smooth'})}
+  function resetForm(){setPendingPhoto(null);pendingId.current='';setForm(emptyForm)}
+  function clear(){if(!busy.current)resetForm()}
   async function save(){
+    if(busy.current)return
     if(!form.name.trim())return alert('Ingresá el nombre del producto.')
     if(!form.category.trim())return alert('Ingresá una categoría.')
-    if(!form.image)return alert('Subí una imagen del producto.')
-    const baseId=form.id||`${slug(form.name)}-${Date.now().toString(36)}`
-    const product={...form,id:baseId,name:form.name.trim(),measure:form.measure.trim(),category:form.category.trim(),fixedPrice:Number(form.fixedPrice)||null,priceUnit:Number(form.priceUnit)||null,price11:Number(form.price11)||null,price21:Number(form.price21)||null,price6:Number(form.price6)||null,price12:Number(form.price12)||null,price100:null,active:form.active!==false,productionType:form.productionType||'simple'}
+    if(!form.image&&!pendingPhoto)return alert('Subí una imagen del producto.')
+    const baseId=form.id||pendingId.current||`${slug(form.name).slice(0,100)}-${Date.now().toString(36)}`
+    pendingId.current=baseId
+    busy.current=true;setSavingImage(true)
+    try{
+    let image=form.image
+    if(pendingPhoto){image=await uploadCatalogFile(pendingPhoto,baseId,{getSession:()=>supabase.auth.getSession(),apikey:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,registerBase:import.meta.env.VITE_SUPABASE_URL});setForm(v=>({...v,image}));setPendingPhoto(null)}
+    const product={...form,image,id:baseId,name:form.name.trim(),measure:form.measure.trim(),category:form.category.trim(),fixedPrice:Number(form.fixedPrice)||null,priceUnit:Number(form.priceUnit)||null,price11:Number(form.price11)||null,price21:Number(form.price21)||null,price6:Number(form.price6)||null,price12:Number(form.price12)||null,price100:null,active:form.active!==false,productionType:form.productionType||'simple'}
     const next=normalizeCatalogProducts(form.id?products.map(p=>p.id===form.id?product:p):[...products,product])
     const nextCollections=(db.catalogCollections||[]).map(collection=>{
       if(collection.name!==product.category)return collection
@@ -47,11 +57,12 @@ export default function CatalogAdmin({db,onSave}){
       alert('No se pudo guardar todavía. Dejamos todos los datos y la imagen en pantalla para que puedas volver a intentar sin cargar nada de nuevo.')
       return
     }
-    clear(); alert(form.id?'Producto actualizado.':'Producto agregado al catálogo.')
+    resetForm(); alert(form.id?'Producto actualizado.':'Producto agregado al catálogo.')
+    }catch(error){if(!error.catalogSaveHandled)alert('No se pudo guardar: '+error.message+'. Podés volver a intentar.')}finally{busy.current=false;setSavingImage(false)}
   }
-  async function toggle(product){await onSave({...db,customerCatalog:products.map(p=>p.id===product.id?{...p,active:p.active===false}:p)})}
-  async function remove(product){if(!confirm(`¿Eliminar “${product.name}” del catálogo de clientes?`))return; await onSave({...db,customerCatalog:products.filter(p=>p.id!==product.id)})}
-  async function restore(){if(!confirm('¿Restaurar el catálogo original? Se eliminarán los productos nuevos y cambios realizados.'))return; await onSave({...db,customerCatalog:catalogProducts}); clear()}
+  async function toggle(product){if(busy.current)return;await onSave({...db,customerCatalog:products.map(p=>p.id===product.id?{...p,active:p.active===false}:p)})}
+  async function remove(product){if(busy.current)return;if(!confirm(`¿Eliminar “${product.name}” del catálogo de clientes?`))return; await onSave({...db,customerCatalog:products.filter(p=>p.id!==product.id)})}
+  async function restore(){if(busy.current)return;if(!confirm('¿Restaurar el catálogo original? Se eliminarán los productos nuevos y cambios realizados.'))return; await onSave({...db,customerCatalog:catalogProducts}); clear()}
 
   async function imageToDataUrl(url){
     if(!url)return null
@@ -138,9 +149,9 @@ export default function CatalogAdmin({db,onSave}){
       <h3>{form.id?'Editar producto':'Agregar nuevo producto'}</h3>
       <div className="catalog-form-grid">
         <div className="catalog-image-picker">
-          {form.image?<img src={form.image} alt="Vista previa"/>:<div className="catalog-image-placeholder">Sin imagen</div>}
-          <label className="primary filebtn">{savingImage?'Procesando…':'Elegir imagen'}<input type="file" accept="image/*" onChange={chooseImage} disabled={savingImage}/></label>
-          <small>Se conserva mucha más resolución para que la imagen ampliada no se vea borrosa.</small>
+          {(preview||form.image)?<img src={preview||form.image} alt="Vista previa"/>:<div className="catalog-image-placeholder">Sin imagen</div>}
+          <label className="primary filebtn">{savingImage?'Guardando…':'Elegir imagen'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage} disabled={savingImage}/></label>
+          <small>JPG, PNG o WebP hasta 8 MiB. Se sube el archivo original a Cloudflare al guardar, sin reducir resolución.</small>
         </div>
         <div className="customer-grid">
           <label>Nombre<input value={form.name} onChange={e=>update('name',e.target.value)} placeholder="Ej.: Pikachu"/></label>
@@ -156,7 +167,7 @@ export default function CatalogAdmin({db,onSave}){
           <label className="form-check"><input className="form-check-input" type="checkbox" checked={form.active!==false} onChange={e=>update('active',e.target.checked)}/><span className="form-check-label">Mostrar en el catálogo de clientes</span></label>
         </div>
       </div>
-      <div className="actions"><button className="primary" onClick={save} disabled={savingImage}>{form.id?'Guardar cambios':'Agregar al catálogo'}</button>{form.id&&<button className="ghost" onClick={clear}>Cancelar edición</button>}</div>
+      <div className="actions"><button className="primary" onClick={save} disabled={savingImage}>{savingImage?'Guardando…':form.id?'Guardar cambios':'Agregar al catálogo'}</button>{form.id&&<button className="ghost" onClick={clear}>Cancelar edición</button>}</div>
     </div>
 
     <div className="panel">
