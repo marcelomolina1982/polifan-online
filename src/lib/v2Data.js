@@ -72,5 +72,6 @@ export async function patchCatalogDelta(patch,userId,expectedRevisions,before){
  // Missing endpoint means this version is not installed yet; old CAS is safe.
  if(error){if(error.code==='PGRST202')return null;throw error}
  const row=Array.isArray(data)?data[0]:data
- return {updatedAt:row?.updated_at||''}
+ if(!row?.updated_at)throw Error('No se recibió la confirmación del guardado del catálogo. Actualizá antes de repetir el cambio.')
+ return {updatedAt:row.updated_at}
 }

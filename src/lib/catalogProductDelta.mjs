@@ -11,7 +11,10 @@ function indexed(items){
   return map
 }
 export function buildCatalogDelta(before,after){
-  const a=indexed(before),b=indexed(after)
+  // Compare the JSON representation actually sent to PostgREST. Undefined
+  // object properties disappear on the wire, so they must be removed too.
+  let a,b
+  try{a=indexed(JSON.parse(json(before)));b=indexed(JSON.parse(json(after)))}catch{return null}
   if(!a||!b)return null
   const updates=[],deletes=[...a.keys()].filter(id=>!b.has(id)),order=[...b.keys()]
   for(const [id,item] of b){
