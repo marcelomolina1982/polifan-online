@@ -3,31 +3,13 @@ import { Title } from '../components/UI'
 import { catalogProducts, catalogCategories, normalizeCatalogProducts } from '../lib/catalog'
 import { catalogImages } from '../lib/catalogImages'
 import { money } from '../lib/format'
+import { catalogFileToDataUrl } from '../lib/catalogImageOptimize.mjs'
 
 const editableCategories = catalogCategories.filter(c => c !== 'Todos')
 const emptyForm = { id:'', name:'', measure:'', category:'Carameleras', image:'', fixedPrice:'', priceUnit:'', price11:'', price21:'', price6:'', price12:'', price100:'', active:true, productionType:'simple' }
 const slug = text => String(text||'producto').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
 
-function resizeImage(file){
-  return new Promise((resolve,reject)=>{
-    const reader=new FileReader()
-    reader.onerror=reject
-    reader.onload=()=>{
-      const img=new Image()
-      img.onerror=reject
-      img.onload=()=>{
-        const max=1600
-        const scale=Math.min(1,max/Math.max(img.width,img.height))
-        const canvas=document.createElement('canvas')
-        canvas.width=Math.max(1,Math.round(img.width*scale)); canvas.height=Math.max(1,Math.round(img.height*scale))
-        const ctx=canvas.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height); ctx.drawImage(img,0,0,canvas.width,canvas.height)
-        resolve(canvas.toDataURL('image/jpeg',.92))
-      }
-      img.src=reader.result
-    }
-    reader.readAsDataURL(file)
-  })
-}
+const resizeImage = catalogFileToDataUrl
 
 export default function CatalogAdmin({db,onSave}){
   const products = normalizeCatalogProducts(db.customerCatalog?.length ? db.customerCatalog : catalogProducts)
