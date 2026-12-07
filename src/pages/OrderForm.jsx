@@ -63,11 +63,16 @@ export default function OrderForm({db,onSave,editing,clearEdit}){
   const standardUnitPrice=standardQty?pricePerUnit(standardQty):0
   const standardTotal=standardQty*standardUnitPrice
   const specialTotal=pricedRegularItems.filter(({item,product})=>hasCustomCatalogPrice(product,item.qty)).reduce((sum,{item,product})=>sum+customCatalogPrice(product,item.qty),0)
-  const regularTotal=standardTotal+specialTotal
   const validManualItems=(form.manualItems||[]).filter(i=>String(i.figure||'').trim()&&Number(i.qty)>0&&Number(i.unitPrice)>=0)
   const manualQty=validManualItems.reduce((a,i)=>a+Number(i.qty||0),0)
   const manualTotal=validManualItems.reduce((a,i)=>a+Number(i.qty||0)*Number(i.unitPrice||0),0)
-  const total=regularTotal+manualTotal
+  // Keep the agreed price when editing contact, delivery or other non-item details.
+  const orderItemSignature=(items)=>JSON.stringify(items.map(i=>[normalizeFigureName(i.figure),String(i.productId||''),Number(i.qty||0),i.inventoryTracked===false||Boolean(i.manualItem),(i.inventoryTracked===false||i.manualItem)?Number(i.unitPrice||i.price||0):null]).map(x=>JSON.stringify(x)).sort())
+  const preservedItems=editing?.items||[]
+  const currentItems=[...regularItems,...validManualItems.map(i=>({...i,inventoryTracked:false,manualItem:true}))]
+  const keepSavedPrice=Boolean(editing&&editing.total!=null&&Number.isFinite(Number(editing.total))&&orderItemSignature(currentItems)===orderItemSignature(preservedItems))
+  const regularTotal=keepSavedPrice?Number(editing.total)-manualTotal:standardTotal+specialTotal
+  const total=keepSavedPrice?Number(editing.total):regularTotal+manualTotal
   const alreadyScheduled=piecesScheduledForDate(db.orders,form.delivery,editing?.id||null)
   const projectedPieces=alreadyScheduled+qty
   const availablePieces=Math.max(0,DAILY_PIECE_LIMIT-alreadyScheduled)
@@ -87,6 +92,7 @@ export default function OrderForm({db,onSave,editing,clearEdit}){
 
   function nextQuoteCode(){const max=Math.max(0,...(db.quotes||[]).map(q=>Number(String(q.code||'').match(/\d+$/)?.[0]||0)));return`PRES-${String(max+1).padStart(4,'0')}`}
   function combinedItems(){
+    if(keepSavedPrice)return preservedItems.map(i=>({...i}))
     const regular=regularItems.map(i=>{
       const product=catalogProductFor(i),itemQty=Number(i.qty)
       const itemTotal=hasCustomCatalogPrice(product,itemQty)?customCatalogPrice(product,itemQty):itemQty*standardUnitPrice
@@ -133,7 +139,7 @@ export default function OrderForm({db,onSave,editing,clearEdit}){
     savingRef.current=true;setSavingAction('order')
     try{
     const automaticNumber=editing?form.number:nextOrderNumber(db.orders),fullName=[form.firstName,form.lastName].filter(Boolean).join(' ').trim()
-    const final={...form,...(deliveryType==='Retiro en el local'?{address:'',betweenStreets:'',locality:'',district:'',province:'',postalCode:'',agencyDelivery:'',shippingCost:0,shippingPaid:'No corresponde',shippingPackaging:'No'}:deliveryType==='Logística GBA/CABA'?{shippingCost:0}:{}),deliveryType,carrier:deliveryType,client:fullName,zone:deliveryType==='Retiro en el local'?'Retiro en el local':[form.locality,form.district,form.province].filter(Boolean).join(' · '),number:automaticNumber,total,unitPrice:standardQty===qty&&qty?standardUnitPrice:null,productionSheets:sheets,productionDays,items:combinedItems(),manualItems:undefined,updatedAt:new Date().toISOString()}
+    const final={...form,...(deliveryType==='Retiro en el local'?{address:'',betweenStreets:'',locality:'',district:'',province:'',postalCode:'',agencyDelivery:'',shippingCost:0,shippingPaid:'No corresponde',shippingPackaging:'No'}:deliveryType==='Logística GBA/CABA'?{shippingCost:0}:{}),deliveryType,carrier:deliveryType,client:fullName,zone:deliveryType==='Retiro en el local'?'Retiro en el local':[form.locality,form.district,form.province].filter(Boolean).join(' · '),number:automaticNumber,total,unitPrice:keepSavedPrice?(editing.unitPrice??null):standardQty===qty&&qty?standardUnitPrice:null,productionSheets:sheets,productionDays,items:combinedItems(),manualItems:undefined,updatedAt:new Date().toISOString()}
     const orders=editing?db.orders.map(o=>o.id===final.id?final:o):[...db.orders,{...final,createdAt:new Date().toISOString()}]
     const clients=upsertClientFromOrder(db.clients||[],final)
     const saved=await onSave({...db,orders,clients});if(saved?.ok===false)return
