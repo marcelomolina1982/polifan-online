@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {uploadCatalogFile, validateCatalogFile, R2_BASE} from '../src/lib/catalogR2Upload.mjs';
+const file=new Blob([new Uint8Array([137,80,78,71,13,10,26,10])],{type:'image/png'});
+const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+const expected=R2_BASE+'test-'+digest+'.png',result={url:expected,sha256:digest,bytes:file.size,type:file.type};
+let calls=[];
+const opts={getSession:async()=>({data:{session:{access_token:'mock-token'}}}),apikey:'mock-publishable',registerBase:'https://example.supabase.co',fetcher:async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify(result),{status:200})}};
+assert.equal(await uploadCatalogFile(file,'test',opts),expected);
+assert.equal(calls.length,2);assert.equal(calls[0].url,R2_BASE+'upload/test');assert.equal(calls[0].options.body,file);assert.deepEqual(JSON.parse(calls[1].options.body),{productId:'test',sha256:digest,bytes:file.size,type:file.type});
+assert.equal(calls[1].url,'https://example.supabase.co/functions/v1/register-r2-catalog-image');
+assert.throws(()=>validateCatalogFile({type:'image/gif',size:5}));assert.throws(()=>validateCatalogFile({type:'image/png',size:8388609}));
+await assert.rejects(uploadCatalogFile(file,'bad/id',opts));await assert.rejects(uploadCatalogFile(file,'test',{...opts,getSession:async()=>({data:{}})}));
+calls=[];await assert.rejects(uploadCatalogFile(file,'test',{...opts,fetcher:async(url,options)=>{calls.push(url);return new Response(JSON.stringify({...result,sha256:'wrong'}))}}));assert.equal(calls.length,1);
+calls=[];await assert.rejects(uploadCatalogFile(file,'test',{...opts,fetcher:async(url)=>{calls.push(url);return calls.length===1?new Response(JSON.stringify(result)):new Response(JSON.stringify({error:'Not registered'}),{status:409})}}));assert.equal(calls.length,2);
+console.log('R2_CLIENT_OK: original bytes only to Worker, metadata to Supabase, authorization, invalid types, size, integrity and failure handling');

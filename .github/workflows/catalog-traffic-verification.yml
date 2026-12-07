@@ -28,4 +28,5 @@ jobs:
       - run: node scripts/test-operational-traffic-pilot.mjs
       - run: node scripts/test-web-request-preflight-pilot.mjs
       - run: node scripts/audit-full-state-reads.mjs
+      - run: node scripts/test-catalog-r2-upload.mjs
       - run: npm run build
