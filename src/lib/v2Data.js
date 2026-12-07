@@ -1,5 +1,6 @@
 import {supabase} from '../supabase'
 import {readConsistentSaveSnapshot} from './consistentSaveSnapshot.mjs'
+import {chooseCatalogDelta} from './catalogProductDelta.mjs'
 import {createOperationalPilot,pilotEnabled} from './operationalTrafficPilot.mjs'
 
 export const PAGE_SECTIONS={
@@ -59,3 +60,17 @@ export function invalidateOperationalPilot(){operationalPilot.invalidate();slimP
 export async function patchV2Sections(patch,userId,expectedRevisions){const keys=Object.keys(patch||{}).filter(k=>!k.startsWith('_'));const clean=Object.fromEntries(keys.map(k=>[k,patch[k]]));const missing=keys.filter(key=>!Object.prototype.hasOwnProperty.call(expectedRevisions||{},key));if(missing.length)throw new Error('No se puede guardar sin revisión segura de: '+missing.join(', '));const args={p_patch:clean,p_expected_revisions:expectedRevisions||{},p_updated_by:userId||null};let lastError;for(let attempt=0;attempt<3;attempt+=1){const {data,error}=await supabase.rpc('patch_v2_sections_cas',args);if(!error){const row=Array.isArray(data)?data[0]:data;return{updatedAt:row?.updated_at||''}}lastError=error;if(!/statement timeout|canceling statement/i.test(String(error.message||error))||attempt===2)break;await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)))}throw lastError}
 export function pageSections(page){return PAGE_SECTIONS[page]||['orders']}
 export const pageNeedsFullCatalog=page=>page==='catalog'
+
+export async function patchCatalogDelta(patch,userId,expectedRevisions,before){
+ const keys=Object.keys(patch||{}),allowed=new Set(['customerCatalog','catalogCollections','customerSettings'])
+ if(!keys.includes('customerCatalog')||!keys.every(k=>allowed.has(k)))return null
+ if(!keys.every(k=>Object.hasOwn(expectedRevisions||{},k)))throw Error('No se puede guardar sin revisión segura del catálogo')
+ const delta=chooseCatalogDelta(before,patch.customerCatalog)
+ if(!delta)return null
+ const {customerCatalog,...other}=patch
+ const {data,error}=await supabase.rpc('patch_v2_catalog_delta',{p_delta:delta,p_other_patch:other,p_expected_revisions:expectedRevisions,p_updated_by:userId||null})
+ // Missing endpoint means this version is not installed yet; old CAS is safe.
+ if(error){if(error.code==='PGRST202')return null;throw error}
+ const row=Array.isArray(data)?data[0]:data
+ return {updatedAt:row?.updated_at||''}
+}
