@@ -1,0 +1,16 @@
+name: Verify all uploaded R2 catalog photographs
+on:
+  push:
+    branches: [verify-catalog-traffic-20261207]
+    paths: ['scripts/verify-r2-photos.py','.github/workflows/verify-r2-photos.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/verify-r2-photos.py
