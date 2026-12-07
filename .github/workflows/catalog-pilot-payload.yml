@@ -1,0 +1,23 @@
+name: Retrieve validated catalog pilot payload
+on:
+  push:
+    branches: [verify-catalog-traffic-20261207]
+    paths: ['scripts/catalog-pilot-payload.py','.github/workflows/catalog-pilot-payload.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  payload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: polifan-webp-originales-y-comparacion
+          path: webp-review
+          run-id: 47857197426
+          github-token: ${{ github.token }}
+      - run: python scripts/catalog-pilot-payload.py
