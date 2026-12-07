@@ -1,14 +1,14 @@
-name: Read-only catalog WebP sample
+name: Read-only catalog WebP full audit
 on:
   push:
     branches: [verify-catalog-traffic-20261207]
-    paths: ['scripts/probe-catalog-webp.py','.github/workflows/catalog-webp-probe.yml']
+    paths: ['scripts/probe-catalog-webp.py','scripts/catalog-webp-manifest.json','.github/workflows/catalog-webp-probe.yml']
 permissions:
   contents: read
 jobs:
   sample:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:

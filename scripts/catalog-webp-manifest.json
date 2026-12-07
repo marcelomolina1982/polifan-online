@@ -1,0 +1,660 @@
+[
+  {
+    "product_id": "arbol-navidad-mvjmjnia",
+    "version": 1793135804,
+    "encoded_bytes": 445303,
+    "original_hash": "2a6b77bccbcaffa665b0a7c2ca7a724b",
+    "in_main": false
+  },
+  {
+    "product_id": "arg-3-estrellas-mt0yna09",
+    "version": 1789178352,
+    "encoded_bytes": 175935,
+    "original_hash": "9b8ee4853ad349733ddbbf72783af2d8",
+    "in_main": false
+  },
+  {
+    "product_id": "baby-yoda-msco91x1",
+    "version": 1789178352,
+    "encoded_bytes": 58851,
+    "original_hash": "d35f9e2dda679a1cea3ad3112243ac12",
+    "in_main": false
+  },
+  {
+    "product_id": "bananitas-go-jelly-mwnt5nbg",
+    "version": 1795108362,
+    "encoded_bytes": 636515,
+    "original_hash": "b7cbedd950dda7d3939afe012fe7718f",
+    "in_main": true
+  },
+  {
+    "product_id": "billiken-gomitas-citricas-mvzc0rlh",
+    "version": 1793629227,
+    "encoded_bytes": 651851,
+    "original_hash": "f2887405fa6a23d6c2665d60db62e628",
+    "in_main": true
+  },
+  {
+    "product_id": "billiken-gomitas-frutales-mwo4xlgn",
+    "version": 1795128126,
+    "encoded_bytes": 723235,
+    "original_hash": "f403bd6af3a35db4911432b08c369f8a",
+    "in_main": true
+  },
+  {
+    "product_id": "billiken-gomitas-redonditas-mvzc29ti",
+    "version": 1793629227,
+    "encoded_bytes": 649215,
+    "original_hash": "76a6fa2cea345484057f857bba24f042",
+    "in_main": true
+  },
+  {
+    "product_id": "billiken-gomitas-tutti-frutti-mwo4ywn3",
+    "version": 1795128188,
+    "encoded_bytes": 747199,
+    "original_hash": "a2827db6c701776bfd6611539dc64ee6",
+    "in_main": true
+  },
+  {
+    "product_id": "billiken-gomitas-yogurt-mwo502xd",
+    "version": 1795128243,
+    "encoded_bytes": 655583,
+    "original_hash": "f3b2d5f19880b70b9d3abc7fe163e0f2",
+    "in_main": true
+  },
+  {
+    "product_id": "birrete-mvjmquqb",
+    "version": 1793135804,
+    "encoded_bytes": 372339,
+    "original_hash": "1101fe3b64f7bfc43643ee34e0d50096",
+    "in_main": false
+  },
+  {
+    "product_id": "bola-navidad-mvjmmhb5",
+    "version": 1793135804,
+    "encoded_bytes": 416007,
+    "original_hash": "dec65ca4ddc1eb6352095fac190de3b2",
+    "in_main": false
+  },
+  {
+    "product_id": "bota-navidad-mvjmhxxl",
+    "version": 1793135804,
+    "encoded_bytes": 461279,
+    "original_hash": "0a4843be7260252f09b8e9e741ed779b",
+    "in_main": false
+  },
+  {
+    "product_id": "botella-feliz-2027-mvjmkv3u",
+    "version": 1793135804,
+    "encoded_bytes": 450847,
+    "original_hash": "a1ec5960071c4c967c5a068651e74efa",
+    "in_main": false
+  },
+  {
+    "product_id": "buho-msvxqozj",
+    "version": 1789178352,
+    "encoded_bytes": 320727,
+    "original_hash": "59a80d4683175ac2631cd41a0f939dde",
+    "in_main": false
+  },
+  {
+    "product_id": "bull-dog-ladrillitos-acidos-mwo4wc87",
+    "version": 1795128068,
+    "encoded_bytes": 817067,
+    "original_hash": "d922b3433ed320a260bb920db5f7c2f5",
+    "in_main": true
+  },
+  {
+    "product_id": "bull-dog-regaliz-frambuesa-acida-mvzb0you",
+    "version": 1793627004,
+    "encoded_bytes": 647727,
+    "original_hash": "8f1f6ce9278a52f9cf16e0100ec24ac1",
+    "in_main": true
+  },
+  {
+    "product_id": "bull-dog-regaliz-ladrillitos-mwns2gf8",
+    "version": 1795106520,
+    "encoded_bytes": 698879,
+    "original_hash": "6f0c69b76ecca081752e68779e6de195",
+    "in_main": true
+  },
+  {
+    "product_id": "bull-dog-regaliz-sandia-acida-mvzb3hrt",
+    "version": 1793627004,
+    "encoded_bytes": 538931,
+    "original_hash": "94620ca6383decacca1b9137dd41ff26",
+    "in_main": true
+  },
+  {
+    "product_id": "bull-dog-regalizfrutilla-acida-mvzb4j4l",
+    "version": 1793627004,
+    "encoded_bytes": 577531,
+    "original_hash": "e6ccb2fc66e9c236b74df2f0f47bd6f4",
+    "in_main": true
+  },
+  {
+    "product_id": "calabaza-halloween-mubtw2bo",
+    "version": 1793135804,
+    "encoded_bytes": 223271,
+    "original_hash": "98b64c2f0fafcc1989f2e7155b0caadd",
+    "in_main": false
+  },
+  {
+    "product_id": "camara-fotos-mt0zuex6",
+    "version": 1789178352,
+    "encoded_bytes": 306751,
+    "original_hash": "941895a6b78d1108b2bc34a5f98494ba",
+    "in_main": false
+  },
+  {
+    "product_id": "camiseta-messi-mt0yly9u",
+    "version": 1789178352,
+    "encoded_bytes": 172523,
+    "original_hash": "7c84881e22053acb94ebba08d4bd904c",
+    "in_main": false
+  },
+  {
+    "product_id": "capibara-mubu7dx8",
+    "version": 1793135804,
+    "encoded_bytes": 161459,
+    "original_hash": "73d0aefd367267ceb9c15772a3c46a6e",
+    "in_main": false
+  },
+  {
+    "product_id": "captus-mt0yzg7u",
+    "version": 1789178352,
+    "encoded_bytes": 154291,
+    "original_hash": "a1093a55c7a8d2dd2a7104422b2d529e",
+    "in_main": false
+  },
+  {
+    "product_id": "cars-mscoher8",
+    "version": 1789178352,
+    "encoded_bytes": 56463,
+    "original_hash": "f29010781a25901051b29fcfeb82a6ab",
+    "in_main": false
+  },
+  {
+    "product_id": "cartera-maquillaje-mt0z90dm",
+    "version": 1789178352,
+    "encoded_bytes": 132071,
+    "original_hash": "857f72763b2b30d7429aee143d410997",
+    "in_main": false
+  },
+  {
+    "product_id": "cartera-mubudfg4",
+    "version": 1793135804,
+    "encoded_bytes": 142807,
+    "original_hash": "1d96790174cd198b2ddcdff412626519",
+    "in_main": false
+  },
+  {
+    "product_id": "chocolart-mani-semi-amargo-mvzcsr3r",
+    "version": 1793629767,
+    "encoded_bytes": 539967,
+    "original_hash": "958cfa12c4b8d5c5f1f7e11620bb9981",
+    "in_main": true
+  },
+  {
+    "product_id": "corazon-mama-msvxf2e0",
+    "version": 1789178352,
+    "encoded_bytes": 373275,
+    "original_hash": "9dc08f1fba15d7af778debcb0c7cc804",
+    "in_main": false
+  },
+  {
+    "product_id": "corazon-profe-mtp7ip9k",
+    "version": 1789178352,
+    "encoded_bytes": 423491,
+    "original_hash": "0616d17052e09f03826547b235b6fc1d",
+    "in_main": false
+  },
+  {
+    "product_id": "corazon-seno-msvxngq7",
+    "version": 1789178352,
+    "encoded_bytes": 367975,
+    "original_hash": "04b5cb4b89e781767a5ed80ad9b69aaf",
+    "in_main": false
+  },
+  {
+    "product_id": "diploma-mvjmp7kp",
+    "version": 1793135804,
+    "encoded_bytes": 349299,
+    "original_hash": "64d7ac0181df9b406f8ec4b54b2ae373",
+    "in_main": false
+  },
+  {
+    "product_id": "escudo-afa-mt0yv5wp",
+    "version": 1789178352,
+    "encoded_bytes": 182247,
+    "original_hash": "8827a0fc52b022c0044358aa810e53fb",
+    "in_main": false
+  },
+  {
+    "product_id": "escudo-platense-mwjvgrjz",
+    "version": 1794870365,
+    "encoded_bytes": 347371,
+    "original_hash": "14b46acbac6abf689aacf9feacd7eadd",
+    "in_main": true
+  },
+  {
+    "product_id": "fantasma-1-mubtsk4c",
+    "version": 1793135804,
+    "encoded_bytes": 285455,
+    "original_hash": "26abd82b127bc6e68d894bfcd2f611c3",
+    "in_main": false
+  },
+  {
+    "product_id": "fantasma-2-mubtyfoj",
+    "version": 1793135804,
+    "encoded_bytes": 255835,
+    "original_hash": "cf7b2575f5e98ba5f38f1ade13724d73",
+    "in_main": false
+  },
+  {
+    "product_id": "feliz-2027-mvjmbzne",
+    "version": 1793135804,
+    "encoded_bytes": 462171,
+    "original_hash": "81b816b1ee0b0c7ea37af0dbab31d875",
+    "in_main": false
+  },
+  {
+    "product_id": "feliz-dia-ma-mtyvwuk1",
+    "version": 1793135804,
+    "encoded_bytes": 435399,
+    "original_hash": "92995fc865579fe0d233c70d2bea6503",
+    "in_main": false
+  },
+  {
+    "product_id": "feliz-dia-msp8w8yd",
+    "version": 1789178352,
+    "encoded_bytes": 356311,
+    "original_hash": "caa5bc8b51924734fafd7f1bc280178c",
+    "in_main": false
+  },
+  {
+    "product_id": "flor-cerezo-msp90vk5",
+    "version": 1789178352,
+    "encoded_bytes": 98983,
+    "original_hash": "041186d841cf170f268abd855324d690",
+    "in_main": false
+  },
+  {
+    "product_id": "frutikiss-go-jelly-mwnruwlr",
+    "version": 1795106169,
+    "encoded_bytes": 715867,
+    "original_hash": "c92228b36b85fe76d9b36f64f6855dc4",
+    "in_main": true
+  },
+  {
+    "product_id": "garrapinada-plenario-mvzdups6",
+    "version": 1793632112,
+    "encoded_bytes": 572955,
+    "original_hash": "647d321a02f35cbbf5e1dba017dfd44c",
+    "in_main": true
+  },
+  {
+    "product_id": "goku-msco76u8",
+    "version": 1789178352,
+    "encoded_bytes": 67255,
+    "original_hash": "2d9d6b142eb32862f64dee7c501af060",
+    "in_main": false
+  },
+  {
+    "product_id": "gomitas-docile-mix-dulce-acido-mvzbycyf",
+    "version": 1793629227,
+    "encoded_bytes": 628435,
+    "original_hash": "2933647a7f0e3519f9f63ca3bc191771",
+    "in_main": true
+  },
+  {
+    "product_id": "gorra-mubu9rhg",
+    "version": 1793135804,
+    "encoded_bytes": 172047,
+    "original_hash": "385e02c97e4f6cddeb1bcecef9add3f1",
+    "in_main": false
+  },
+  {
+    "product_id": "gorro-de-bruja-mubtid1e",
+    "version": 1793135804,
+    "encoded_bytes": 273091,
+    "original_hash": "035fcb244dc4918cd5f190de7c3814af",
+    "in_main": false
+  },
+  {
+    "product_id": "gracias-palabra-mscow959",
+    "version": 1789178352,
+    "encoded_bytes": 54559,
+    "original_hash": "fecced5acd93176809e4216588b569ce",
+    "in_main": false
+  },
+  {
+    "product_id": "guitarra-mubufkib",
+    "version": 1793135804,
+    "encoded_bytes": 222035,
+    "original_hash": "9d3bc34eadf10ac77451ee54a1857a00",
+    "in_main": false
+  },
+  {
+    "product_id": "infinito-mama-mscox2rs",
+    "version": 1789178352,
+    "encoded_bytes": 53259,
+    "original_hash": "d2199f8d4d2f6c7df203ddcb6e9818ab",
+    "in_main": false
+  },
+  {
+    "product_id": "joystick-mscoineh",
+    "version": 1789178352,
+    "encoded_bytes": 60923,
+    "original_hash": "52b57f750be7b5b5ced37273442130d2",
+    "in_main": false
+  },
+  {
+    "product_id": "lapiz-labial-mt0ytgep",
+    "version": 1789178352,
+    "encoded_bytes": 134715,
+    "original_hash": "c4fd52de7c3156a80ccbc63e660cdf2c",
+    "in_main": false
+  },
+  {
+    "product_id": "lapiz-msp8sy1y",
+    "version": 1789178352,
+    "encoded_bytes": 84487,
+    "original_hash": "90a4bb038ed58a4e7f376923021e8fa2",
+    "in_main": false
+  },
+  {
+    "product_id": "mama-borde-corazon-mtyvvlqi",
+    "version": 1793135804,
+    "encoded_bytes": 379123,
+    "original_hash": "119340ba044f3b565bad645a080f32b5",
+    "in_main": false
+  },
+  {
+    "product_id": "manos-mickey-corazon-msvxbe80",
+    "version": 1789178352,
+    "encoded_bytes": 331699,
+    "original_hash": "72049c0b5c086b05b5035fb947914dfd",
+    "in_main": false
+  },
+  {
+    "product_id": "mantecol-clasico-111gr-mvzcpv9p",
+    "version": 1793631131,
+    "encoded_bytes": 360791,
+    "original_hash": "34f6c47e464c5cbb708ca36bae369aac",
+    "in_main": true
+  },
+  {
+    "product_id": "mantecol-clasico-250gr-mvzco3z6",
+    "version": 1793631131,
+    "encoded_bytes": 377039,
+    "original_hash": "ebd2a2db227a7957685cfbc26dbfb468",
+    "in_main": true
+  },
+  {
+    "product_id": "marciano-toy-story-msvynpv1",
+    "version": 1789178352,
+    "encoded_bytes": 325179,
+    "original_hash": "e4927ac9040a6de399e7adad8f400e51",
+    "in_main": false
+  },
+  {
+    "product_id": "margarita-msp8xgkt",
+    "version": 1789178352,
+    "encoded_bytes": 91031,
+    "original_hash": "26e42ac2a3abbf1202e06716d79c42fa",
+    "in_main": false
+  },
+  {
+    "product_id": "mario-bros-mscod7o7",
+    "version": 1789178352,
+    "encoded_bytes": 59327,
+    "original_hash": "47505e5dde6491bd89177cc6b63962d1",
+    "in_main": false
+  },
+  {
+    "product_id": "mate-con-division-mt5v70rr",
+    "version": 1789178352,
+    "encoded_bytes": 289163,
+    "original_hash": "9b1d61badc3b7f0f3f04964c233b8c7c",
+    "in_main": false
+  },
+  {
+    "product_id": "mate-yuyero-mspzbfbb",
+    "version": 1789178352,
+    "encoded_bytes": 336359,
+    "original_hash": "c127afcd0208c7e701bc055c1e7566f4",
+    "in_main": false
+  },
+  {
+    "product_id": "messi-mtp8370n",
+    "version": 1789178352,
+    "encoded_bytes": 318187,
+    "original_hash": "422b191b3816fdadfb116fa09c93421f",
+    "in_main": false
+  },
+  {
+    "product_id": "miss-mtp7nsbj",
+    "version": 1789178352,
+    "encoded_bytes": 333675,
+    "original_hash": "b9600d6d8a8d5b001f241940784e8846",
+    "in_main": false
+  },
+  {
+    "product_id": "mogul-extreme-ladrillos-mvzbrt92",
+    "version": 1793629227,
+    "encoded_bytes": 683683,
+    "original_hash": "43fee065c1d5954ac3a6eee55e3f4d32",
+    "in_main": true
+  },
+  {
+    "product_id": "mogul-frutillas-y-crema-mwo4ry00",
+    "version": 1795127862,
+    "encoded_bytes": 837427,
+    "original_hash": "3b7730a1c6e3cd7f963a5c26f840df8d",
+    "in_main": true
+  },
+  {
+    "product_id": "mono-mtp94cfa",
+    "version": 1789178352,
+    "encoded_bytes": 388715,
+    "original_hash": "7d1b169bfa5c2c228fcb89fe4fb3b944",
+    "in_main": false
+  },
+  {
+    "product_id": "moritas-go-jelly-mwnrx3yk",
+    "version": 1795106269,
+    "encoded_bytes": 679203,
+    "original_hash": "04b7f97f53b1c1c35aeb79420f13bd69",
+    "in_main": true
+  },
+  {
+    "product_id": "olla-de-bruja-mubtodza",
+    "version": 1793135804,
+    "encoded_bytes": 262779,
+    "original_hash": "11437660752c7b91acdfd1c6989ed390",
+    "in_main": false
+  },
+  {
+    "product_id": "palabra-mama-cursiva-mscoyheq",
+    "version": 1789178352,
+    "encoded_bytes": 55707,
+    "original_hash": "8c778cfeb5342682403ae95c25c375e1",
+    "in_main": false
+  },
+  {
+    "product_id": "pan-dulce-fantoche-con-chocolate-mvzc6mjz",
+    "version": 1793629227,
+    "encoded_bytes": 705547,
+    "original_hash": "3d5e1bc558f68bd9660d2bea9d7279bf",
+    "in_main": true
+  },
+  {
+    "product_id": "pan-dulce-fantoche-con-frutas-mvzc56dm",
+    "version": 1793629227,
+    "encoded_bytes": 733595,
+    "original_hash": "7a7c12263ba0fc6055c8adca8093eb70",
+    "in_main": true
+  },
+  {
+    "product_id": "pan-dulce-fantoche-marmolado-mvzc8j66",
+    "version": 1793629227,
+    "encoded_bytes": 681751,
+    "original_hash": "96788d824465846f1056f37671106f2e",
+    "in_main": true
+  },
+  {
+    "product_id": "pastilla-corazon-rosa-rojo-blanco-mvzbe17z",
+    "version": 1793627811,
+    "encoded_bytes": 637699,
+    "original_hash": "0649f56f6204ef0dac797e1e62129e5e",
+    "in_main": true
+  },
+  {
+    "product_id": "profe-mtp93hf2",
+    "version": 1789178352,
+    "encoded_bytes": 294551,
+    "original_hash": "199dadba287ad6bb651e046823ed1a68",
+    "in_main": false
+  },
+  {
+    "product_id": "ramo-mtp7dzq7",
+    "version": 1789178352,
+    "encoded_bytes": 303963,
+    "original_hash": "028e237703397d8c695b2d1f1881208e",
+    "in_main": false
+  },
+  {
+    "product_id": "reno-navidad-mvjmnnjl",
+    "version": 1793135804,
+    "encoded_bytes": 415719,
+    "original_hash": "6fd0c28b8240e8a0d1b5f8e1bd3e2083",
+    "in_main": false
+  },
+  {
+    "product_id": "rollo-de-film-mw0l7wfu",
+    "version": 1793704459,
+    "encoded_bytes": 205595,
+    "original_hash": "6c1ef585b3302099ba2ef9ffbf108ec0",
+    "in_main": true
+  },
+  {
+    "product_id": "seno-msp8u2wu",
+    "version": 1789178352,
+    "encoded_bytes": 89547,
+    "original_hash": "3659bae53a9462596d1e9ad51c52fa6d",
+    "in_main": false
+  },
+  {
+    "product_id": "snoopy-mubu4bgc",
+    "version": 1793135804,
+    "encoded_bytes": 204971,
+    "original_hash": "e60a299312ac9b86f33af96bd6240e6f",
+    "in_main": false
+  },
+  {
+    "product_id": "taza-msp8r1lq",
+    "version": 1789178352,
+    "encoded_bytes": 86951,
+    "original_hash": "a1fb4a8b5a60837d18869d8a07a5cf15",
+    "in_main": false
+  },
+  {
+    "product_id": "tnt-sour-blocks-mwnt9m24",
+    "version": 1795108536,
+    "encoded_bytes": 749775,
+    "original_hash": "08cf4753e8fab134cdd8e27870f3ee44",
+    "in_main": true
+  },
+  {
+    "product_id": "vampiro-mubtlamh",
+    "version": 1793135804,
+    "encoded_bytes": 267499,
+    "original_hash": "363b2abc311ec9af336f57b6fac8e209",
+    "in_main": false
+  },
+  {
+    "product_id": "vaso-cafe-mt0zcveq",
+    "version": 1789178352,
+    "encoded_bytes": 167759,
+    "original_hash": "334f10e3a910d6b0b6e5abc794c3b5ea",
+    "in_main": false
+  },
+  {
+    "product_id": "winnie-pooh-corazon-mubuiteb",
+    "version": 1793135804,
+    "encoded_bytes": 171439,
+    "original_hash": "6005c3bf1e86b87ea673e9dcbe9d00e7",
+    "in_main": false
+  },
+  {
+    "product_id": "yummy-botellitas-mvzaqqn6",
+    "version": 1793626301,
+    "encoded_bytes": 611099,
+    "original_hash": "789711564bfaa4d1fda4ca7a6a556178",
+    "in_main": true
+  },
+  {
+    "product_id": "yummy-dientes-mvzaun0c",
+    "version": 1793626515,
+    "encoded_bytes": 526335,
+    "original_hash": "ad7432d6abbb1c55bbc9115c5d8049cf",
+    "in_main": true
+  },
+  {
+    "product_id": "yummy-huevo-frito-mwnscfkm",
+    "version": 1795106994,
+    "encoded_bytes": 516131,
+    "original_hash": "a5ec8a5afe52a75173779992cfb10a7b",
+    "in_main": true
+  },
+  {
+    "product_id": "yummy-moritas-mvzbtfme",
+    "version": 1793629227,
+    "encoded_bytes": 560223,
+    "original_hash": "a1e9742d483003c09a285e49272f8411",
+    "in_main": true
+  },
+  {
+    "product_id": "yummy-ositos-acidos-mvzb8y44",
+    "version": 1793627811,
+    "encoded_bytes": 685371,
+    "original_hash": "a090dc34eb65cf5edfc41b677be1f926",
+    "in_main": true
+  },
+  {
+    "product_id": "yummy-ositos-mvzabfmi",
+    "version": 1793625766,
+    "encoded_bytes": 558819,
+    "original_hash": "4ae5278e28fd19c9a557b80d0446113e",
+    "in_main": true
+  },
+  {
+    "product_id": "yummy-sandia-mwnrgjlq",
+    "version": 1795105496,
+    "encoded_bytes": 665963,
+    "original_hash": "2421c23e0d54a91f1b135d01c021667d",
+    "in_main": true
+  },
+  {
+    "product_id": "yummy-sapito-mwo4ozkl",
+    "version": 1795127723,
+    "encoded_bytes": 588895,
+    "original_hash": "86387634d1c1ea54fb535be737bb6497",
+    "in_main": true
+  },
+  {
+    "product_id": "yummy-tiburones-mwo4q6fa",
+    "version": 1795127782,
+    "encoded_bytes": 679671,
+    "original_hash": "55737f0636709e13b9f9f357e6fda42d",
+    "in_main": true
+  },
+  {
+    "product_id": "zoey-kpop-mscogky6",
+    "version": 1789178352,
+    "encoded_bytes": 61735,
+    "original_hash": "934e3c67f05b8952d7e35ae552b3a670",
+    "in_main": false
+  }
+]
