@@ -16,3 +16,18 @@ export async function loadCatalogNavigation(keys,{canCheck=false,snapshot,readRe
   const result=await readFull(keys)
   return {reused:false,result}
 }
+
+// Reuse only a verified full catalog baseline, never a localStorage or slim snapshot.
+// The existing server-side CAS still checks these exact revisions while holding the row lock.
+export async function readCatalogSaveSnapshot(keys,{canCheck=false,snapshot,baseline,readRevisions,readFull}){
+  const wanted=[...new Set(keys)]
+  if(canCheck&&wanted.length&&wanted.every(k=>Object.hasOwn(baseline||{},k))){
+    try{
+      const remote=await readRevisions(wanted)
+      if(wanted.every(k=>typeof remote?.[k]==='string'&&remote[k]!=='')&&!changedRevisionKeys(wanted,snapshot,remote).length){
+        return {data:Object.fromEntries(wanted.map(k=>[k,baseline[k]])),revisions:Object.fromEntries(wanted.map(k=>[k,remote[k]])),reused:true}
+      }
+    }catch{}
+  }
+  return readFull(wanted)
+}
