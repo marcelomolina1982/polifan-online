@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabase'
+import { regularOrderTotal } from '../lib/format'
 import { catalogProducts, normalizeCatalogProducts } from '../lib/catalog'
 import { trackCatalogEvent } from '../lib/analytics'
 import { argentinaNow, estimateProductionAvailability, formatArgentinaLongDate } from '../lib/production'
@@ -10,19 +11,14 @@ const PLANNING_CACHE_KEY = 'tvet_catalog_planning_cache_v1'
 const DEFAULT_CATEGORY = 'Carameleras'
 const PREFERRED_CATEGORIES = ['Carameleras', 'Palabras con luces', 'Figuras con luces', 'Cartelería']
 
-function regularPrice(qty) {
-  if (qty <= 0) return 0
-  if (qty <= 5) return qty * 6000
-  if (qty <= 11) return 25000 + (qty - 6) * (25000 / 6)
-  return 40000 + (qty - 12) * (40000 / 12)
-}
+function regularPrice(qty) { return regularOrderTotal(qty) }
 function lightPrice(qty) {
   if (qty <= 0) return 0
   if (qty <= 11) return qty * 7000
   if (qty <= 23) return qty * 6000
   return qty * 5000
 }
-function hasCustomPrice(product){return Boolean(product?.priceUnit||product?.price6||product?.price12||product?.price100||product?.price11||product?.price21)}
+function hasCustomPrice(product,qty=0){return product?.category==='Carameleras'?Boolean(product.price100&&Number(qty)>=100):Boolean(product?.priceUnit||product?.price6||product?.price12||product?.price100||product?.price11||product?.price21)}
 function customProductPrice(product,qty){
   const q=Math.max(0,Number(qty)||0)
   if(!q)return 0
@@ -150,10 +146,10 @@ export default function CustomerOrder({publicCatalogState=null}) {
 
   const items = Object.entries(cart).filter(([, qty]) => qty > 0).map(([id, qty]) => ({ product: products.find(product => product.id === id), qty })).filter(item => item.product)
   const specialQty=specialFigure.enabled&&specialFigure.description.trim()?1:0
-  const standardItems=items.filter(item=>!hasCustomPrice(item.product)&&!item.product.fixedPrice)
+  const standardItems=items.filter(item=>!hasCustomPrice(item.product,item.qty)&&!item.product.fixedPrice)
   const regularQty = standardItems.filter(item => item.product.category === 'Carameleras').reduce((sum, item) => sum + item.qty, 0)+specialQty
   const lightQty = standardItems.filter(item => item.product.category === 'Figuras con luces'||item.product.category==='Palabras con luces').reduce((sum, item) => sum + item.qty, 0)
-  const specialPriceTotal=items.filter(item=>hasCustomPrice(item.product)||item.product.fixedPrice).reduce((sum,item)=>sum+customProductPrice(item.product,item.qty),0)
+  const specialPriceTotal=items.filter(item=>hasCustomPrice(item.product,item.qty)||item.product.fixedPrice).reduce((sum,item)=>sum+customProductPrice(item.product,item.qty),0)
   const estimatedTotal = regularPrice(regularQty) + lightPrice(lightQty) + specialPriceTotal
   const total = items.reduce((sum, item) => sum + item.qty, 0)+specialQty
   const deliveryEstimate = ['ready','stale'].includes(planningSync.status) ? estimateProductionAvailability(orders,total,closedProductionDates) : null
@@ -207,7 +203,7 @@ export default function CustomerOrder({publicCatalogState=null}) {
   return <div className="customer-page">
     <header className="customer-hero"><div className="customer-hero-brand"><img src="/logo-tu-vida-en-tinta.png" alt="Tu Vida En Tinta" /><div><small>CATÁLOGO OFICIAL DE POLIFAN</small><h1>{config.businessName}</h1><p>Elegí, combiná y armá tu pedido en pocos pasos.</p></div></div><div className="customer-hero-badge"><span>✨</span><div><b>Hecho especialmente para vos</b><small>Producción a pedido · Envíos a todo el país</small></div></div></header>
     <div className="customer-trust-strip"><span>🔒 Compra coordinada por WhatsApp</span><span>🎨 Diseños personalizables</span><span>📦 Envíos a todo el país</span><span>💜 Atención personalizada</span></div>
-    <section className="customer-promos" aria-label="Precios y promociones"><div className="promo-card promo-unit"><small>POR UNIDAD</small><strong>$6.000</strong><span>1 figura</span></div><div className="promo-card promo-six"><small>PROMO POR 6</small><strong>$25.000</strong><span>6 figuras</span></div><div className="promo-card promo-twelve"><small>PROMO POR 12</small><strong>$40.000</strong><span>12 figuras</span></div></section>
+    <section className="customer-promos" aria-label="Precios y promociones"><div className="promo-card promo-unit"><small>POR UNIDAD</small><strong>$7.000</strong><span>1 figura</span></div><div className="promo-card promo-six"><small>PROMO POR 6</small><strong>$30.000</strong><span>6 figuras</span></div><div className="promo-card promo-twelve"><small>PROMO POR 12</small><strong>$45.000</strong><span>12 figuras</span></div></section>
 
     {loading ? <div className="customer-loading">Cargando catálogo…</div> : <>
       <section className="customer-section">

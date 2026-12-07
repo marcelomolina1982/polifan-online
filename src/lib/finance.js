@@ -1,3 +1,5 @@
+import { pricePerUnit } from './format'
+
 export const SHEET_COST = 8233
 export const FIGURES_PER_SHEET = 10
 export const MATERIAL_COST_PER_FIGURE = SHEET_COST / FIGURES_PER_SHEET
@@ -32,7 +34,7 @@ export function packagingForPieces(quantity,settings={}){
   const total=grouped.reduce((sum,part)=>sum+(part.totalCost*part.qty),0),summary=grouped.map(part=>`${part.qty>1?part.qty+' × ':''}${part.name}`).join(' + ')
   return {parts:grouped,summary,total}
 }
-export function profitPerPiece(quantity,orderTotal=0,settings={}){const qty=Number(quantity||0);if(qty<=0)return 0;const cfg=financeConfig(settings),revenue=Number(orderTotal||0);if(revenue>0)return(revenue/qty)-cfg.productionPerFigure;const salePerPiece=qty<=5?6000:qty<=11?(25000/6):(40000/12);return salePerPiece-cfg.productionPerFigure}
+export function profitPerPiece(quantity,orderTotal=0,settings={}){const qty=Number(quantity||0);if(qty<=0)return 0;const cfg=financeConfig(settings),revenue=Number(orderTotal||0);if(revenue>0)return(revenue/qty)-cfg.productionPerFigure;const salePerPiece=pricePerUnit(qty);return salePerPiece-cfg.productionPerFigure}
 export function estimatedOrderProfit(order,settings={}){
   const cfg=financeConfig(settings),pieces=orderPieces(order),revenue=Math.max(0,Number(order?.total||0)),materialCost=pieces*cfg.materialPerFigure,laborCost=pieces*cfg.laborPerFigure,glueCost=pieces*cfg.gluePerFigure,productionCost=materialCost+laborCost+glueCost,base=revenue-productionCost
   const packagingDetail=order?.shippingPackaging==='Sí'?packagingForPieces(pieces,settings):{parts:[],summary:'Sin embalaje',total:0},packaging=packagingDetail.total

@@ -122,7 +122,7 @@ export default function CatalogAdmin({db,onSave}){
       try{const logo=await imageToDataUrl('/logo-tu-vida-en-tinta.png');await addImageContained(pdf,logo,margin,12,44,44)}catch{}
       pdf.setTextColor(255);pdf.setFont('helvetica','bold');pdf.setFontSize(26);pdf.text('CATÁLOGO DE POLIFAN',64,30);pdf.setFontSize(18);pdf.text('Tu Vida En Tinta',64,43);pdf.setFont('helvetica','normal');pdf.setFontSize(10);pdf.text('Elegí tus diseños y enviá tu pedido por WhatsApp.',64,53)
       pdf.setTextColor(...dark);pdf.setFont('helvetica','bold');pdf.setFontSize(16);pdf.text('PRECIOS Y PROMOCIONES',pageW/2,104,{align:'center'})
-      const promos=[['POR UNIDAD','$6.000'],['PROMO POR 6','$25.000'],['PROMO POR 12','$40.000']]
+      const promos=[['POR UNIDAD','$7.000'],['PROMO POR 6','$30.000'],['PROMO POR 12','$45.000']]
       promos.forEach((pr,i)=>{const x=margin+i*62;pdf.setFillColor(...(i===1?purple:navy));pdf.roundedRect(x,116,58,32,4,4,'F');pdf.setTextColor(255);pdf.setFontSize(10);pdf.setFont('helvetica','bold');pdf.text(pr[0],x+29,127,{align:'center'});pdf.setFontSize(17);pdf.text(pr[1],x+29,140,{align:'center'})})
       pdf.setTextColor(...dark);pdf.setFontSize(11);pdf.setFont('helvetica','normal');pdf.text('Los productos con precio especial muestran su valor propio.',pageW/2,164,{align:'center'});pdf.text('Envíos a todo el país · José León Suárez, Buenos Aires',pageW/2,174,{align:'center'});pdf.setFont('helvetica','bold');pdf.text('WhatsApp: 11-5919-2358  ·  @tuvidaentinta',pageW/2,190,{align:'center'});addPageNumber()
 
