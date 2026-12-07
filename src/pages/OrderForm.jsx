@@ -10,11 +10,10 @@ import { downloadQuoteJpg } from '../lib/quoteReceipt'
 import { isCandyOrderItem } from '../lib/inventory'
 
 const normalizeFigureName=value=>String(value||'').trim().toLocaleLowerCase('es').replace(/\s+/g,' ')
-const hasCustomCatalogPrice=(product,qty=0)=>product?.category==='Carameleras'?Boolean(product.price100&&Number(qty)>=100):Boolean(product?.priceUnit||product?.price6||product?.price12||product?.price100||product?.fixedPrice)
+const hasCustomCatalogPrice=(product,qty=0)=>Boolean(product?.priceUnit||product?.price6||product?.price12||product?.fixedPrice)
 const customCatalogPrice=(product,qty)=>{
   const q=Math.max(0,Number(qty)||0)
   if(!q)return 0
-  if(product?.price100&&q>=100)return q*(Number(product.price100)/100)
   if(product?.price12&&q>=12)return q*(Number(product.price12)/12)
   if(product?.price6&&q>=6)return q*(Number(product.price6)/6)
   if(product?.priceUnit)return q*Number(product.priceUnit)
