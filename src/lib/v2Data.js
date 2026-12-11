@@ -14,7 +14,7 @@ export const PAGE_SECTIONS={
   sheetplanner:['orders','movements','figures','svgLibrary','generatedSheets','cutBatches','customerCatalog'],
   svglibrary:['svgLibrary','figures','customerCatalog','svgAnalysisHistory'],
   stock:['orders','movements','stockMin','figures','cutBatches','inventoryRecount','inventoryRecountCloseout'],
-  clients:['clients','orders'],assistant:['customerCatalog','customerSettings','chatbotSettings','catalogCollections'],quotes:['quotes','clients','figures','customerCatalog','orders'],webrequests:['quotes','orders','customerCatalog','svgLibrary'],trust:['customerReviews','customerPhotos'],catalog:['customerCatalog','catalogCollections','customerSettings'],analytics:['orders','quotes','customerCatalog'],expenses:['expenses','incomes'],monthly:['orders','expenses','incomes'],costs:['costSettings','customerCatalog'],settings:['customerSettings','attentionTemplates','chatbotSettings']
+  clients:['clients','orders'],assistant:['customerCatalog','customerSettings','chatbotSettings','catalogCollections'],quotes:['quotes','clients','figures','customerCatalog','orders'],webrequests:['productionClosedDates'],trust:['customerReviews','customerPhotos'],catalog:['customerCatalog','catalogCollections','customerSettings'],analytics:['orders','quotes','customerCatalog'],expenses:['expenses','incomes'],monthly:['orders','expenses','incomes'],costs:['costSettings','customerCatalog'],settings:['customerSettings','attentionTemplates','chatbotSettings']
 }
 const uniq=list=>[...new Set((list||[]).filter(Boolean))]
 const isSchemaCacheError=error=>/schema cache|Could not find the function|PGRST202/i.test(String(error?.message||error||''))

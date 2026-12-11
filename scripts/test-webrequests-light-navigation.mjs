@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import vm from 'node:vm'
+const src=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
+const s=src('src/lib/v2Data.js')
+const config=s.slice(s.indexOf('export const PAGE_SECTIONS='),s.indexOf('const uniq=')).replace('export const ','const ')
+const sections=JSON.parse(vm.runInNewContext(config+'\nJSON.stringify(PAGE_SECTIONS)'))
+assert.deepEqual(sections.webrequests,['productionClosedDates'])
+assert.ok(sections.sheetplanner.includes('svgLibrary'))
+assert.ok(sections.quotes.includes('customerCatalog'))
+const page=src('src/pages/WebRequests.jsx')
+assert.match(page,/if\(!canConfirm\)return alert/)
+assert.match(page,/freshDb=await preflight\(\)/)
+assert.match(page,/freshOrders\.find/)
+assert.match(page,/isCandyOrderItem\(freshDb,i\)/)
+assert.match(page,/estimateProductionAvailability\(freshOrders/)
+assert.match(page,/rpc\('confirm_web_request_atomic',\{p_request_id:r.id,p_order:order,p_client:client\}\)/)
+assert.equal((page.match(/disabled=\{!canConfirm\|\|confirmingId!==null\}/g)||[]).length,2)
+assert.match(src('src/AppV2.jsx'),/<WebRequests db=\{db\} onSave=\{saveData\} canConfirm=\{!loadWarning&&!pageLoading&&!loading\}\/>/)
+console.log('WEB_REQUESTS_OK: minimal navigation, original fresh preflight and atomic confirmation preserved, safe mode blocks both confirmation buttons')
