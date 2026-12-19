@@ -40,7 +40,7 @@ globalThis.fetch=async(url,options={})=>{
   getCount++
   const id=new URL(url).searchParams.get('id')
   const batch=starts[Number(id.slice(5))]
-  if(mode==='transient')return new Response('<html>gateway unavailable</html>',{status:503})
+  if(mode==='transient'){simulatedNow+=1200001;return new Response('<html>gateway unavailable</html>',{status:503})}
   const ten=batch.length===10
   if(mode==='budget'&&ten)simulatedNow+=130000
   if(ten&&(mode==='nine'||mode==='budget'||mode==='incomplete'||(mode==='grow'&&!starts.some(k=>k.length===9)))){
@@ -55,7 +55,7 @@ globalThis.fetch=async(url,options={})=>{
 async function testScenario(name){
  mode=name;starts=[];getCount=0
  simulatedNow=10000
- Date.now=name==='budget'?()=>simulatedNow:realNow
+ Date.now=['budget','transient'].includes(name)?()=>simulatedNow:realNow
  try{
   const result=await lab.solveCompleteKitsWithIronNestLab(kits,{targetComplete:10,maxGrowth:name==='budget'?9:10,pollMs:1})
   if(name==='incomplete'||name==='transient')throw new Error('Unsafe scenario unexpectedly succeeded')
@@ -81,5 +81,51 @@ await testScenario('budget')
 await testScenario('grow')
 await testScenario('transient')
 await testScenario('incomplete')
+// A slow status response and a temporary gateway interruption must keep
+// polling the *same* job. Once it actually fails, use a smaller certified lot.
+starts=[];getCount=0;simulatedNow=10000
+Date.now=()=>simulatedNow
+const oldFetch=globalThis.fetch
+const seen=[]
+let progress=[]
+globalThis.fetch=async(url,opts={})=>{
+ if(String(url).includes('/solve-start'))return oldFetch(url,opts)
+ const id=new URL(url).searchParams.get('id')
+ seen.push(id)
+ if(id==='fake-0'){
+  if(seen.length===1){simulatedNow+=140000;return json({ok:true,status:'working'},202)}
+  if(seen.length===2){simulatedNow+=150000;return new Response('<html>gateway unavailable</html>',{status:503})}
+  if(seen.length===3){simulatedNow+=200000;throw new TypeError('Failed to fetch')}
+  return json({ok:false,result:{ok:false,error:'IronNest acomodo 18 piezas, pero faltaron 2. No se registro ninguna placa.'}},422)
+ }
+ return oldFetch(url,opts)
+}
+mode='full'
+const recovered=await lab.solveCompleteKitsWithIronNestLab(kits,{targetComplete:10,maxGrowth:9,pollMs:1,onProgress:p=>progress.push(p.stage)})
+assert.deepEqual(seen.slice(0,4),Array(4).fill('fake-0'))
+assert.deepEqual(starts.map(b=>b.length),[10,9])
+assert.equal(recovered.selectedKits.length,9)
+assert.ok(recovered.fallbackUsed)
+assert.ok(progress.some(s=>s.includes('reconectando automáticamente')))
+assert.ok(progress.some(s=>s.includes('cálculo sigue activo')))
+assert.ok(simulatedNow>=500000,'must exercise the exhausted normal search budget')
+console.log('PASS: late job, temporary 503, failed fetch, same ID, terminal failure, reduced certified batch')
+
+// Restarted view resumes status for same ID without a new POST.
+let checks=0
+globalThis.fetch=async(url,opts={})=>{
+ assert.ok(String(url).includes('solve-status'))
+ assert.equal(new URL(url).searchParams.get('id'),'existing-job')
+ if(++checks===1)return json({ok:false,error:'temporarily unavailable'},503)
+ return json({ok:true,result:{ok:true,placements:[],layoutValidation:{ok:true}}})
+}
+const resumed=await lab.resumeIronNestLabJob('existing-job',{pollMs:1,startedAt:simulatedNow,timeoutMs:60000})
+assert.equal(resumed.jobId,'existing-job')
+assert.equal(checks,2)
+globalThis.fetch=oldFetch
 Date.now=realNow
+assert.match(motor,/Continuar trabajo/)
+assert.match(motor,/await generateAutomatic\(multiplier,\{reducedTarget:/)
+assert.match(motor,/fallbackKits.length>=1/)
 console.log('OK: IronNest certified 10, reserved time for certified 9, recover 10, reject transient and partial pieces')
+

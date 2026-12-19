@@ -173,6 +173,8 @@ export default function MotorDefinitivo({db,onSave}){
   const [generationSession,setGenerationSession]=useState(()=>loadGenerationSession())
   const [registeringId,setRegisteringId]=useState('')
   const registeringRef=useRef(false)
+  const generationRef=useRef(false)
+  const recoveryRef=useRef(false)
   const [registerMessage,setRegisterMessage]=useState('')
 
   useEffect(()=>{if(plans.length)savePlans(plans)},[plans])
@@ -194,7 +196,7 @@ export default function MotorDefinitivo({db,onSave}){
   },[])
 
   async function resumeActiveJob(active){
-    if(!active?.jobId)return
+    if(!active?.jobId||generationRef.current||recoveryRef.current)return
     const multiplier=Math.max(1,Number(active.multiplier||1))
     const designUnits=unitsForMultiplier(pending.units,multiplier),industrial=buildIndustrialKits(designUnits)
     let fingerprint=''
@@ -205,18 +207,17 @@ export default function MotorDefinitivo({db,onSave}){
       setProgress('La cola de despacho o los SVG cambiaron desde el cálculo anterior. Generá una placa nueva; no se registró ningún corte.')
       return
     }
+    if(recoveryRef.current||generationRef.current)return
+    recoveryRef.current=true
     const overallStartedAt=Number(active.overallStartedAt||active.startedAt||Date.now()),jobStartedAt=Number(active.jobStartedAt||active.startedAt||Date.now())
     const recoveryAge=Math.max(0,Date.now()-jobStartedAt)
-    if(recoveryAge>=MAX_RECOVERY_AGE_MS){
-      clearActiveJob();setActiveJob(null);clearGenerationSession();setGenerationSession(null)
-      setBusy(false);setElapsed(Math.round((Date.now()-overallStartedAt)/1000))
-      setProgress(`Trabajo IronNest ${String(active.jobId).slice(0,8)} descartado por superar 20 minutos. Ya podés generar una placa nueva.`)
-      return
-    }
+    // After the initial budget is exhausted, allow a short read-only
+    // recheck of the known job, rather than discarding a potentially live job.
+    const resumeWaitMs=Math.max(60*1000,MAX_RECOVERY_AGE_MS-recoveryAge)
     setBusy(true);setElapsed(Math.max(0,Math.round((Date.now()-overallStartedAt)/1000)))
     setProgress(`Recuperando trabajo IronNest ${String(active.jobId).slice(0,8)}…`)
     try{
-      const data=await resumeIronNestLabJob(active.jobId,{startedAt:jobStartedAt,timeoutMs:MAX_RECOVERY_AGE_MS,onProgress:p=>{setElapsed(Math.round((Date.now()-overallStartedAt)/1000));setProgress(p?.stage||'Recuperando trabajo IronNest…')}})
+      const data=await resumeIronNestLabJob(active.jobId,{startedAt:Date.now(),timeoutMs:resumeWaitMs,onProgress:p=>{setElapsed(Math.round((Date.now()-overallStartedAt)/1000));setProgress(p?.stage||'Recuperando trabajo IronNest…')}})
       const validation=data?.layoutValidation||{},minGap=Number(validation.minimumMeasuredGapMm),conflicts=Number(validation.conflicts??validation.collisionCount??0),border=Number((validation.strictOutsidePlate||[]).length+(validation.outsidePlate||[]).length)
       if(!data?.ok||!validation.ok||!Number.isFinite(minGap)||minGap<REQUIRED_GAP_MM||conflicts!==0||border!==0)throw new Error(data?.error||'El trabajo recuperado no superó la certificación geométrica.')
       if(!recoverySelection(industrial.kits,active.kitIds,data.placements))throw new Error('El trabajo recuperado no coincide con sus piezas y fechas originales.')
@@ -224,38 +225,47 @@ export default function MotorDefinitivo({db,onSave}){
       const plan={id:crypto.randomUUID(),jobId:String(active.jobId),createdAt:new Date().toISOString(),number:1,units:selectedUnits,summary:summarizeUnits(selectedUnits),date:selectedUnits.map(u=>u.date).filter(Boolean).sort()[0]||today(),registered:false,deferred:Math.max(0,pending.units.length-produced),status:'CERTIFICADO',minGap:minGap.toFixed(4),conflicts:0,border:0,seconds:Number(data.elapsedSeconds||0).toFixed(2),svgText:composed,error:'',density:Number(data.geometricOccupancyPct??0),stripWidthMm:Number(data.usedWidthMm||0),industrialSeconds:Number(data.elapsedSeconds||0),rotationStep:'IronNest',reachedMinimum:selectedUnits.length>=10,candidatePool:industrial.kits.length,rejectedCount:Math.max(0,industrial.kits.length-selectedUnits.length),source:'IronNest producción · trabajo recuperado',warning:selectedUnits.length<10?`Placa de ${selectedUnits.length} figuras completas certificadas; revisá antes de registrar el corte.`:'',partialExtra:null,targetDensityReached:null,fixedHoleFill:false,multiplier,produced,dispatchCoverage:dispatchCoverage(pending.units,selectedUnits,multiplier)}
       setPlans([plan]);savePlans([plan]);clearActiveJob();setActiveJob(null);const finishedSession={...(loadGenerationSession()||{}),sessionId:active.sessionId||active.jobId,jobId:String(active.jobId),multiplier:Number(active.multiplier||1),status:'finished',finishedAt:Date.now()};saveGenerationSession(finishedSession);setGenerationSession(finishedSession);setProgress(`IronNest recuperado · ${selectedUnits.length} figuras completas · gap ${minGap.toFixed(4)} mm`)
     }catch(error){
-      const age=Math.max(0,Date.now()-jobStartedAt)
       const fallback=active.fallbackResult
       const fv=fallback?.layoutValidation||{}
       const fallbackGap=Number(fv.minimumMeasuredGapMm),fallbackConflicts=Number(fv.conflicts??fv.collisionCount??0),fallbackBorder=Number((fv.strictOutsidePlate||[]).length+(fv.outsidePlate||[]).length)
       const fallbackIds=(fallback?.selectedKits||[]).map(k=>String(k.kitId))
       const fallbackKits=recoverySelection(industrial.kits,fallbackIds,fallback?.placements)||[]
-      if(!isIronNestTransientError(error)&&fallback?.ok&&fv.ok&&fallbackKits.length>=Math.min(9,industrial.kits.length)&&Number.isFinite(fallbackGap)&&fallbackGap>=REQUIRED_GAP_MM&&fallbackConflicts===0&&fallbackBorder===0){
+      if(!isIronNestTransientError(error)&&fallback?.ok&&fv.ok&&fallbackKits.length>=1&&Number.isFinite(fallbackGap)&&fallbackGap>=REQUIRED_GAP_MM&&fallbackConflicts===0&&fallbackBorder===0){
         const fallbackUnits=fallbackKits.map(k=>industrial.unitMap.get(String(k.kitId))).filter(Boolean)
         const composed=composeIndustrialSvg(fallback.placements||[],industrial.partMap),produced=Math.min(pending.units.length,fallbackUnits.length*multiplier)
         const plan={id:crypto.randomUUID(),jobId:String(fallback.jobId||active.jobId),createdAt:new Date().toISOString(),number:1,units:fallbackUnits,summary:summarizeUnits(fallbackUnits),date:fallbackUnits.map(u=>u.date).filter(Boolean).sort()[0]||today(),registered:false,deferred:Math.max(0,pending.units.length-produced),status:'CERTIFICADO',minGap:fallbackGap.toFixed(4),conflicts:0,border:0,seconds:Number(fallback.elapsedSeconds||0).toFixed(2),svgText:composed,error:'',density:Number(fallback.geometricOccupancyPct??0),stripWidthMm:Number(fallback.usedWidthMm||0),industrialSeconds:Number(fallback.elapsedSeconds||0),rotationStep:'IronNest',reachedMinimum:fallbackUnits.length>=Math.min(10,industrial.kits.length),candidatePool:industrial.kits.length,rejectedCount:Math.max(0,industrial.kits.length-fallbackUnits.length),source:'IronNest producción · último resultado certificado conservado',warning:fallbackUnits.length<10?`Placa de ${fallbackUnits.length} figuras completas certificadas; revisá antes de registrar el corte.`:'',partialExtra:null,targetDensityReached:null,fixedHoleFill:false,multiplier,produced,dispatchCoverage:dispatchCoverage(pending.units,fallbackUnits,multiplier)}
         setPlans([plan]);savePlans([plan]);clearActiveJob();setActiveJob(null);clearGenerationSession();setGenerationSession(null);setProgress(`IronNest conservó la última placa válida · ${fallbackUnits.length} figuras completas · gap ${fallbackGap.toFixed(4)} mm`)
-      }else if(isIronNestTransientError(error)&&age<MAX_RECOVERY_AGE_MS){setProgress(`IronNest sigue pendiente · Trabajo ${String(active.jobId).slice(0,8)} conservado para reanudar.`);setPlans([])}
+      }else if(isIronNestTransientError(error)){setProgress(`IronNest no confirmó el resultado · Trabajo ${String(active.jobId).slice(0,8)} conservado. Tocá Continuar trabajo sin actualizar la página.`);setPlans([])}
       else{
         clearActiveJob();setActiveJob(null);clearGenerationSession();setGenerationSession(null)
-        const message=age>=MAX_RECOVERY_AGE_MS?`El trabajo IronNest ${String(active.jobId).slice(0,8)} superó 20 minutos y fue descartado. Generá una placa nueva.`:error.message
+        if(!isIronNestTransientError(error)&&/IronNest acomodo \d+ piezas, pero faltaron \d+|IronNest no devolvió el lote completo/i.test(String(error?.message||''))&&selectedKits.length>1){
+          // The recovered job explicitly finished with missing pieces. Start a
+          // smaller complete batch, never a parallel replacement for a live job.
+          await generateAutomatic(multiplier,{reducedTarget:Math.min(9,selectedKits.length-1),failedJobId:active.jobId})
+          return
+        }
+        const message=error.message
         setPlans([{id:crypto.randomUUID(),number:1,units:[],summary:[],date:today(),registered:false,deferred:pending.units.length,status:'ERROR',error:message,minGap:'-',conflicts:'-',border:'-',seconds:'-',svgText:null,multiplier}])
       }
     }
-    finally{setBusy(false)}
+    finally{recoveryRef.current=false;setBusy(false)}
   }
 
- async function generateAutomatic(multiplier=1){
+ async function generateAutomatic(multiplier=1,{reducedTarget,failedJobId}={}){
+  if(generationRef.current)return
+  const existing=loadActiveJob()
+  if(existing?.jobId){setProgress('Hay un trabajo IronNest activo. Continuá ese trabajo sin iniciar otro.');return}
   setChoosingMode(false)
   if(!pending.units.length)return alert(pending.missing.length?'No hay piezas generables. Revisá los SVG faltantes en Biblioteca SVG.':'No hay piezas pendientes para cortar.')
   const designUnits=unitsForMultiplier(pending.units,multiplier),industrial=buildIndustrialKits(designUnits)
+  generationRef.current=true
   setBusy(true);setPlans([]);setElapsed(0)
   const started=Date.now()
-  setProgress(`Modo PLACA ×${multiplier} · IronNest · buscando 10 figuras completas…`)
+  setProgress(reducedTarget?`IronNest · trabajo ${String(failedJobId||'').slice(0,8)} finalizó sin completar todas las piezas. Probando ${reducedTarget} figuras completas…`:`Modo PLACA ×${multiplier} · IronNest · buscando 10 figuras completas…`)
   try{
     const fingerprint=await queueFingerprint(industrial.kits,multiplier)
     const data=await solveCompleteKitsWithIronNestLab(industrial.kits,{
-      targetComplete:Math.min(10,industrial.kits.length),maxGrowth:16,optimizationMode:'fast',
+      targetComplete:Math.min(reducedTarget||10,industrial.kits.length),maxGrowth:16,optimizationMode:'fast',
       onProgress:p=>{setElapsed(Math.round((Date.now()-started)/1000));setProgress(p?.stage||'IronNest calculando…')},
       onJobStarted:j=>{const active={jobId:j.jobId,kitIds:j.kitIds||[],queueFingerprint:fingerprint,multiplier,startedAt:started,overallStartedAt:started,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null};saveActiveJob(active);setActiveJob(active)}
     })
@@ -266,7 +276,7 @@ export default function MotorDefinitivo({db,onSave}){
     if(!selectedUnits.length)throw new Error('IronNest no devolvió figuras completas de los pedidos pendientes.')
     const requestedBase=Math.min(10,industrial.kits.length)
     const reducedBase=selectedUnits.length<requestedBase
-    if(reducedBase&&!(data.fallbackUsed===true&&selectedUnits.length>=1))
+    if(reducedBase&&!(data.fallbackUsed===true&&selectedUnits.length>=1)&&!(reducedTarget&&selectedUnits.length>=1))
       throw new Error(`IronNest devolvió sólo ${selectedUnits.length} figuras completas de una base posible de ${requestedBase}. La placa se rechazó para evitar certificar un resultado incompleto.`)
     const minGap=Number(validation.minimumMeasuredGapMm)
     const conflicts=Number(validation.conflicts??validation.collisionCount??0)
@@ -281,12 +291,12 @@ export default function MotorDefinitivo({db,onSave}){
     if(isIronNestTransientError(error)&&loadActiveJob()?.jobId){
       const recoverable=loadActiveJob()
       setActiveJob(recoverable)
-      setProgress(`La comunicación con IronNest se interrumpió. Trabajo ${String(recoverable.jobId).slice(0,8)} conservado para reanudar; no generes otra placa para reemplazarlo.`)
+      setProgress(`IronNest no devolvió un resultado dentro del tiempo de espera. Trabajo ${String(recoverable.jobId).slice(0,8)} conservado. Tocá Continuar trabajo para consultar el mismo cálculo, sin actualizar la página.`)
       setPlans([])
     }else{
       clearActiveJob();setActiveJob(null);clearGenerationSession();setGenerationSession(null);setPlans([{id:crypto.randomUUID(),number:1,units:[],summary:[],date:today(),registered:false,deferred:pending.units.length,status:'ERROR',error:error.message,minGap:'-',conflicts:'-',border:'-',seconds:'-',svgText:null,multiplier}])
     }
-  }finally{setBusy(false)}
+  }finally{generationRef.current=false;setBusy(false)}
  }
 
   async function registerPlan(plan){
@@ -319,7 +329,7 @@ export default function MotorDefinitivo({db,onSave}){
   }
 
   return <>
-    <Title title="Generar placas · Motor IronNest + Certificador" sub="IronNest prioriza el despacho más próximo y combina figuras completas sin saltear fechas pendientes." actions={<button className="primary" disabled={busy||!pending.units.length} onClick={()=>setChoosingMode(true)}>{busy?'Calculando…':'Generar una placa'}</button>}/>
+    <Title title="Generar placas · Motor IronNest + Certificador" sub="IronNest prioriza el despacho más próximo y combina figuras completas sin saltear fechas pendientes." actions={<button className="primary" disabled={busy||(!activeJob?.jobId&&!pending.units.length)} onClick={()=>activeJob?.jobId?resumeActiveJob(activeJob):setChoosingMode(true)}>{busy?'Calculando…':activeJob?.jobId?'Continuar trabajo':'Generar una placa'}</button>}/>
     {choosingMode&&<div className="panel" style={{border:'2px solid #d92d8a'}}><b className="block big">¿Qué vas a cortar?</b><span className="block" style={{margin:'8px 0 14px'}}>Elegilo antes de diseñar para que IronNest calcule las cantidades correctas.</span><div className="row-actions"><button className="ghost" onClick={()=>generateAutomatic(1)}>Placa simple · ×1</button><button className="primary" onClick={()=>generateAutomatic(2)}>Placa doble · ×2</button><button className="primary" onClick={()=>generateAutomatic(3)}>Placa triple · ×3</button><button className="primary" onClick={()=>generateAutomatic(4)}>Placa cuádruple · ×4</button><button className="ghost" onClick={()=>setChoosingMode(false)}>Cancelar</button></div><small className="block" style={{marginTop:10}}>Elegí ×1, ×2, ×3 o ×4 según cuántas copias vas a cortar físicamente de la misma placa.</small></div>}
     <div className="notice"><b>Motor IronNest de producción</b><span>La placa real es 1230 × 580 mm. IronNest sólo acepta placas que superan la validación geométrica y conservan figuras completas.</span></div>
     <div className="panel"><div className="form-grid">
@@ -342,7 +352,7 @@ export default function MotorDefinitivo({db,onSave}){
         <td className="row-actions actions-cell" data-label="Acciones">{ok&&!stale&&plan.svgText&&<button className="ghost" onClick={()=>downloadSvg(`pedido-${today()}-placa-${plan.number}-${planStamp(plan)}`,plan.svgText)}>Descargar SVG</button>}{ok&&!stale&&!plan.registered&&<button type="button" className="primary" disabled={registeringId===plan.id} onClick={(event)=>{event.preventDefault();event.stopPropagation();registerPlan(plan)}}>{registeringId===plan.id?'Guardando…':'Registrar corte terminado'}</button>}{plan.registered&&<span className="green-text"><b>Terminada #{plan.batchNumber}</b></span>}</td>
       </tr>})}
       {busy&&<tr><td colSpan="8"><b>Placa en cálculo · todavía no hay resultado certificado.</b> Los errores de trabajos anteriores se ocultan para no confundirlos con el cálculo actual. No registres ningún corte hasta que termine y veas la certificación.</td></tr>}
-      {!busy&&!plans.length&&<tr><td colSpan="8">Tocá “Generar una placa”. Elegí ×1, ×2, ×3 o ×4. Si recargás o salís mientras calcula, IronNest retoma automáticamente el trabajo activo.</td></tr>}
+      {!busy&&!plans.length&&<tr><td colSpan="8">{activeJob?.jobId?'El trabajo sigue guardado. Tocá Continuar trabajo; no hace falta actualizar la página.':'Tocá “Generar una placa”. Elegí ×1, ×2, ×3 o ×4. IronNest reintenta la conexión automáticamente.'}</td></tr>}
     </tbody></table></div>
   </>
 }

@@ -2,6 +2,8 @@ const DEFAULT_IRONNEST_LAB_URL='https://polifan-ironnest-hardbound-lab.onrender.
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 const STATUS_FETCH_TIMEOUT_MS=20000
+const MAX_KNOWN_JOB_WAIT_MS=20*60*1000
+const TRANSIENT_HTTP_CODES=[408,425,429,500,502,503,504]
 async function fetchStatus(url,signal){
   const controller=new AbortController()
   const timeout=setTimeout(()=>controller.abort(),STATUS_FETCH_TIMEOUT_MS)
@@ -46,29 +48,61 @@ export function buildIronNestPayload(kits,{optimizationMode='fast'}={}){
 async function readJson(response){
   const text=await response.text()
   try{return JSON.parse(text)}catch{
-    if([408,425,429,500,502,503,504].includes(Number(response.status)))throw new Error(`IronNest devolvio una respuesta transitoria (${response.status})`)
+    if(TRANSIENT_HTTP_CODES.includes(Number(response.status)))throw new Error(`IronNest devolvio una respuesta transitoria (${response.status})`)
     throw new Error(`IronNest devolvio una respuesta invalida (${response.status})`)
   }
 }
 
-export async function resumeIronNestLabJob(jobId,{pollMs=1500,timeoutMs=900000,startedAt=Date.now(),signal,onProgress}={}){
-  if(!jobId)throw new Error('Falta el identificador del trabajo IronNest.')
-  const base=ironNestLabUrl(),start=Number(startedAt||Date.now())
+// Retry the status GET only, never the POST that creates a job. A slow or
+// disconnected response is not evidence that a live packing attempt failed.
+async function pollKnownIronNestJob(jobId,{base,pollMs=1500,startedAt,timeoutMs,softTimeoutMs=timeoutMs,signal,onProgress}){
+  const start=Number(startedAt||Date.now())
+  let consecutiveFailures=0,lastTransient=null
   while(Date.now()-start<timeoutMs){
     if(signal?.aborted)throw new DOMException('Operacion cancelada','AbortError')
-    const statusResponse=await fetchStatus(`${base}/ironnest/solve-status?id=${encodeURIComponent(jobId)}`,signal)
-    const status=await readJson(statusResponse),elapsed=(Date.now()-start)/1000
-    if(statusResponse.status===202){onProgress?.({stage:`Recuperando trabajo IronNest · ${status.status||'calculando'}…`,elapsed});await sleep(pollMs);continue}
-    if(!statusResponse.ok||!status?.ok||!status?.result?.ok)throw new Error(status?.result?.error||status?.error||`IronNest rechazo el lote (${statusResponse.status}).`)
+    let response,status
+    try{
+      response=await fetchStatus(`${base}/ironnest/solve-status?id=${encodeURIComponent(jobId)}`,signal)
+      if(TRANSIENT_HTTP_CODES.includes(Number(response.status)))throw new Error(`IronNest devolvio una respuesta transitoria (${response.status})`)
+      try{status=await readJson(response)}catch(error){
+        if(response.ok)throw new Error('IronNest devolvio una respuesta transitoria (502): estado ilegible')
+        throw error
+      }
+      if(response.ok&&(!status||typeof status!=='object'))throw new Error('IronNest devolvio una respuesta transitoria (502): estado ilegible')
+      consecutiveFailures=0;lastTransient=null
+    }catch(error){
+      if(signal?.aborted||!isIronNestTransientError(error))throw error
+      lastTransient=error
+      consecutiveFailures++
+      onProgress?.({stage:'IronNest · reconectando automáticamente con el mismo trabajo…',elapsed:(Date.now()-start)/1000})
+      await sleep(Math.min(15000,pollMs*2**Math.min(consecutiveFailures,4)))
+      continue
+    }
+    const elapsed=(Date.now()-start)/1000
+    if(response.status===202){
+      onProgress?.({stage:Date.now()-start>=softTimeoutMs?'IronNest · el cálculo sigue activo; esperando resultado…':`IronNest · ${status.status||'calculando'}…`,percent:Math.min(92,8+elapsed/2),elapsed})
+      await sleep(pollMs)
+      continue
+    }
+    if(!response.ok||!status?.ok||!status?.result?.ok)throw new Error(status?.result?.error||status?.error||`IronNest rechazo el lote (${response.status}).`)
+    onProgress?.({stage:'IronNest · geometría validada',percent:100,elapsed,minimumGapMm:status.result.layoutValidation?.minimumMeasuredGapMm})
     return {...status.result,jobId,labUrl:base}
   }
-  throw new Error(`IronNest supero ${Math.round(timeoutMs/1000)} segundos.`)
+  // The job might still be running. Preserve its identifier; do not submit a
+  // replacement based only on a local polling deadline.
+  throw new Error(`IronNest laboratorio supero ${Math.round(timeoutMs/1000)} segundos${lastTransient?': '+lastTransient.message:''}. El mismo trabajo sigue disponible para consultar.`)
+}
+
+export async function resumeIronNestLabJob(jobId,{pollMs=1500,timeoutMs=900000,startedAt=Date.now(),signal,onProgress}={}){
+  if(!jobId)throw new Error('Falta el identificador del trabajo IronNest.')
+  return pollKnownIronNestJob(jobId,{base:ironNestLabUrl(),pollMs,startedAt,timeoutMs,signal,onProgress})
 }
 
 export async function solveWithIronNestLab(kits,{
   optimizationMode='fast',
   pollMs=1500,
   timeoutMs=900000,
+  hardTimeoutMs=MAX_KNOWN_JOB_WAIT_MS,
   signal,
   onProgress,
   onJobStarted
@@ -86,25 +120,7 @@ export async function solveWithIronNestLab(kits,{
   if(!startResponse.ok||!started?.ok||!started?.jobId)throw new Error(started?.error||`No se pudo iniciar IronNest (${startResponse.status}).`)
   const jobId=started.jobId,start=Date.now()
   onJobStarted?.({jobId,labUrl:base,startedAt:start})
-  while(Date.now()-start<timeoutMs){
-    if(signal?.aborted)throw new DOMException('Operacion cancelada','AbortError')
-    await sleep(pollMs)
-    const statusResponse=await fetchStatus(`${base}/ironnest/solve-status?id=${encodeURIComponent(jobId)}`,signal)
-    const status=await readJson(statusResponse)
-    const elapsed=(Date.now()-start)/1000
-    if(statusResponse.status===202){
-      onProgress?.({stage:`IronNest laboratorio · ${status.status||'calculando'}…`,percent:Math.min(92,8+elapsed/2),elapsed})
-      continue
-    }
-    if(!statusResponse.ok||!status?.ok||!status?.result?.ok){
-      throw new Error(status?.result?.error||status?.error||`IronNest rechazo el lote (${statusResponse.status}).`)
-    }
-    const result=status.result
-    const minimumGap=result.layoutValidation?.minimumMeasuredGapMm
-    onProgress?.({stage:'IronNest laboratorio · geometria validada',percent:100,elapsed,minimumGapMm:minimumGap})
-    return {...result,jobId,labUrl:base}
-  }
-  throw new Error(`IronNest laboratorio supero ${Math.round(timeoutMs/1000)} segundos.`)
+  return pollKnownIronNestJob(jobId,{base,pollMs,startedAt:start,timeoutMs:Math.max(timeoutMs,hardTimeoutMs),softTimeoutMs:timeoutMs,signal,onProgress})
 }
 
 
@@ -195,6 +211,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
 
   const startedOverall=Date.now()
   const MAX_TOTAL_SOLVE_MS=8*60*1000
+  const MAX_TOTAL_RECOVERY_MS=MAX_KNOWN_JOB_WAIT_MS
   // Reservar tiempo para buscar una base reducida certificada.
   const NINE_FALLBACK_RESERVE_MS=200000
   const MIN_ATTEMPT_MS=25000
@@ -203,7 +220,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   const solveBatch=async(batch,label,timeoutMs=150000)=>{
     onProgress?.({stage:`IronNest · ${label} (${batch.length} figuras)…`,percent:5,completeFigures:best?.selectedKits?.length||0})
     const result=await solveWithIronNestLab(batch,{
-      optimizationMode,timeoutMs,signal,onProgress,pollMs,
+      optimizationMode,timeoutMs,hardTimeoutMs:Math.max(timeoutMs,MAX_TOTAL_RECOVERY_MS-(Date.now()-startedOverall)),signal,onProgress,pollMs,
       onJobStarted:j=>onJobStarted?.({...j,kitIds:batch.map(k=>k.kitId),fallbackResult:best?{...best,selectedKits:best.selectedKits.map(k=>({kitId:k.kitId}))}:null})
     })
     // Una figura sólo cuenta si se recibió CADA una de sus piezas.
@@ -227,6 +244,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   let lastBaseError=null
   const incompletePlacement=error=>/IronNest acomodo \d+ piezas, pero faltaron \d+|IronNest no devolvió el lote completo/i.test(String(error?.message||''))
   const targets=[...new Set([baseTarget,...[9,8,6,4,2,1].filter(n=>n<baseTarget)])]
+  let priorGeometricFailure=false
   for(let t=0;t<targets.length&&!best;t++){
     const count=targets[t]
     const variants=uniqueKitVariants(ordered,count)
@@ -234,8 +252,12 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
     // production solver's normal budget for the first two sizes.
     const reserve=count===10?NINE_FALLBACK_RESERVE_MS:Math.min(NINE_FALLBACK_RESERVE_MS,(targets.length-t-1)*MIN_ATTEMPT_MS)
     let geometricFailure=false
-    for(const variant of variants){
-      const remaining=MAX_TOTAL_SOLVE_MS-reserve-(Date.now()-startedOverall)
+    for(const [variantIndex,variant] of variants.entries()){
+      const normalRemaining=MAX_TOTAL_SOLVE_MS-reserve-(Date.now()-startedOverall)
+      // If a slow job *actually* failed geometrically, reserve one attempt
+      // at each smaller size within the bounded recovery budget.
+      const remaining=normalRemaining>=MIN_ATTEMPT_MS?normalRemaining:
+        (t>0&&priorGeometricFailure&&variantIndex===0?MAX_TOTAL_RECOVERY_MS-(Date.now()-startedOverall):0)
       if(remaining<MIN_ATTEMPT_MS)break
       try{
         best=await solveBatch(variant.kits,count===baseTarget?`base productiva · ${variant.label}`:`base alternativa certificada de ${count} · ${variant.label}`,Math.min(135000,remaining))
@@ -249,6 +271,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
     // Missing variants (e.g. the 60-piece cap) also allow a smaller batch.
     // A non-geometric error must not be mistaken for a proof of non-fit.
     if(!best&&variants.length&&!geometricFailure)break
+    priorGeometricFailure=priorGeometricFailure||geometricFailure
   }
   if(!best)throw lastBaseError||new Error('IronNest no encontró una combinación válida de figuras completas.')
 
@@ -301,3 +324,4 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   const nextDispatchDate=unselected.length?dispatchDay(unselected[0]):null
   return {...best,requestedComplete:baseTarget,fallbackUsed:best.selectedKits.length<baseTarget,nextDispatchDate:nextDispatchDate==='9999-12-31'?null:nextDispatchDate}
 }
+

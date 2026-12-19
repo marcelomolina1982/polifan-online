@@ -76,14 +76,18 @@ await assert.rejects(solve(all,5,5),/faltaron/)
 assertPrefix(all,batches)
 console.log('PASS 11: no valid geometry means no certified plate')
 const originalFetch=globalThis.fetch
-let starts=0
+let starts=0,clock=10000
+const realNow=Date.now
+Date.now=()=>clock
 globalThis.fetch=async(url,opts={})=>{
  if(String(url).includes('/solve-start')){starts++;return originalFetch(url,opts)}
+ clock+=1200001
  return json({ok:false,error:'IronNest no respondió'},503)
 }
 reset()
-await assert.rejects(solve(all,5,5),/no respondió/)
+await assert.rejects(solve(all,5,5),/respuesta transitoria/)
 assert.equal(starts,1)
+Date.now=realNow
 console.log('PASS 12: transient communication failure does not start another job')
 globalThis.fetch=async(url,opts={})=>{
  const response=await originalFetch(url,opts)
@@ -101,3 +105,4 @@ assert.match(page,/data.fallbackUsed===true&&selectedUnits.length>=1/)
 assert.match(page,/Se certificaron \$\{selectedUnits.length\} completas/)
 assert.match(page,/minGap<REQUIRED_GAP_MM\|\|conflicts!==0\|\|border!==0/)
 console.log('PASS 14: reduced count UI accurate, existing geometric protection retained')
+
