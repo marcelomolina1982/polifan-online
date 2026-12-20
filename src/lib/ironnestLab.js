@@ -84,7 +84,15 @@ async function pollKnownIronNestJob(jobId,{base,pollMs=1500,startedAt,timeoutMs,
       await sleep(pollMs)
       continue
     }
-    if(!response.ok||!status?.ok||!status?.result?.ok)throw new Error(status?.result?.error||status?.error||`IronNest rechazo el lote (${response.status}).`)
+    if(!response.ok||!status?.ok||!status?.result?.ok){
+      const error=new Error(status?.result?.error||status?.error||`IronNest rechazo el lote (${response.status}).`)
+      // Only a completed solver response can authorize a smaller replacement.
+      if(response.ok&&status?.status==='error'&&status?.jobId===jobId&&status?.result?.ok===false&&
+        /^IronNest (?:super[oó]|excedió el límite duro de) \d+(?:\.\d+)? segundos\.?$/i.test(error.message.trim())){
+        error.code='IRONNEST_SOLVER_TIMEOUT'
+      }
+      throw error
+    }
     onProgress?.({stage:'IronNest · geometría validada',percent:100,elapsed,minimumGapMm:status.result.layoutValidation?.minimumMeasuredGapMm})
     return {...status.result,jobId,labUrl:base}
   }
@@ -244,7 +252,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   let lastBaseError=null
   const incompletePlacement=error=>/IronNest acomodo \d+ piezas, pero faltaron \d+|IronNest no devolvió el lote completo/i.test(String(error?.message||''))
   const targets=[...new Set([baseTarget,...[9,8,6,4,2,1].filter(n=>n<baseTarget)])]
-  let priorGeometricFailure=false
+  let priorGeometricFailure=false,solverTimedOut=false
   for(let t=0;t<targets.length&&!best;t++){
     const count=targets[t]
     const variants=uniqueKitVariants(ordered,count)
@@ -264,14 +272,20 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
         break
       }catch(error){
         if(isIronNestTransientError(error)||error?.name==='AbortError')throw error
+        if(error.code==='IRONNEST_SOLVER_TIMEOUT'){
+          lastBaseError=error
+          solverTimedOut=true
+          if(count>1)onProgress?.({stage:`IronNest · se agotó el tiempo para ${count} figuras. Buscando una placa menor…`})
+          break
+        }
         if(incompletePlacement(error))geometricFailure=true
         lastBaseError=error
       }
     }
     // Missing variants (e.g. the 60-piece cap) also allow a smaller batch.
     // A non-geometric error must not be mistaken for a proof of non-fit.
-    if(!best&&variants.length&&!geometricFailure)break
-    priorGeometricFailure=priorGeometricFailure||geometricFailure
+    if(!best&&variants.length&&!geometricFailure&&lastBaseError?.code!=='IRONNEST_SOLVER_TIMEOUT')break
+    priorGeometricFailure=priorGeometricFailure||geometricFailure||solverTimedOut
   }
   if(!best)throw lastBaseError||new Error('IronNest no encontró una combinación válida de figuras completas.')
 
@@ -280,7 +294,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   // compatible. Así evitamos cortar el crecimiento por una sola figura grande.
   let selectedIds=new Set(best.selectedKits.map(k=>String(k.kitId)))
   const growthLimit=Math.min(Number(maxGrowth)||16,ordered.length)
-  while(best.selectedKits.length<growthLimit&&Date.now()-startedOverall<MAX_TOTAL_SOLVE_MS){
+  while(!solverTimedOut&&best.selectedKits.length<growthLimit&&Date.now()-startedOverall<MAX_TOTAL_SOLVE_MS){
     const remaining=ordered.filter(k=>!selectedIds.has(String(k.kitId)))
     if(!remaining.length)break
     // Never jump to a later dispatch day just because a smaller kit fits.
@@ -313,6 +327,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
         // Si se perdió la comunicación, NO arrancar otro job: ese cálculo puede
         // seguir vivo en el backend. El frontend lo reanudará por su mismo id.
         if(isIronNestTransientError(error)||error?.name==='AbortError')throw error
+        if(error.code==='IRONNEST_SOLVER_TIMEOUT')break
       }
     }
     if(!grown)break

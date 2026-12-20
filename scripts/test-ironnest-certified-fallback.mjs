@@ -129,3 +129,28 @@ assert.match(motor,/await generateAutomatic\(multiplier,\{reducedTarget:/)
 assert.match(motor,/fallbackKits.length>=1/)
 console.log('OK: IronNest certified 10, reserved time for certified 9, recover 10, reject transient and partial pieces')
 
+
+// Real fast-mode timeout is an HTTP 200 terminal error. Never replace a
+// running job or reattempt growth after a timeout on the larger size.
+const timeoutReply=id=>json({jobId:id,ok:false,status:'error',result:{ok:false,error:'IronNest supero 65 segundos'}})
+for(const failAt of [10,9,11]){
+ starts=[];mode='full'
+ let polls=0
+ globalThis.fetch=async(url,opts={})=>{
+  if(String(url).includes('/solve-start'))return oldFetch(url,opts)
+  const id=new URL(url).searchParams.get('id')
+  if(!polls++)return json({ok:true,status:'running',jobId:id},202)
+  if(starts.at(-1).length>=failAt)return timeoutReply(id)
+  return oldFetch(url,opts)
+ }
+ const plate=await lab.solveCompleteKitsWithIronNestLab(kits,{pollMs:1,maxGrowth:12})
+ assert.deepEqual(starts.map(b=>b.length),failAt===11?[10,11]:failAt===10?[10,9]:[10,9,8])
+ assert.equal(plate.selectedKits.length,failAt-1)
+ assert.equal(plate.placements.length,2*(failAt-1))
+}
+globalThis.fetch=async()=>timeoutReply('resumed')
+await assert.rejects(lab.resumeIronNestLabJob('resumed'),e=>e.code==='IRONNEST_SOLVER_TIMEOUT')
+await assert.rejects(lab.resumeIronNestLabJob('other'),e=>!e.code)
+assert.equal(motor.split('IronNest finalizó sin una placa certificada').length-1,2)
+globalThis.fetch=oldFetch
+console.log('PASS: terminal 65s timeout, reduced batches, retained base, recovery and final status')

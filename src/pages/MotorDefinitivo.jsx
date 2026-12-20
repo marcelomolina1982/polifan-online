@@ -238,12 +238,14 @@ export default function MotorDefinitivo({db,onSave}){
       }else if(isIronNestTransientError(error)){setProgress(`IronNest no confirmó el resultado · Trabajo ${String(active.jobId).slice(0,8)} conservado. Tocá Continuar trabajo sin actualizar la página.`);setPlans([])}
       else{
         clearActiveJob();setActiveJob(null);clearGenerationSession();setGenerationSession(null)
-        if(!isIronNestTransientError(error)&&/IronNest acomodo \d+ piezas, pero faltaron \d+|IronNest no devolvió el lote completo/i.test(String(error?.message||''))&&selectedKits.length>1){
+        if(!isIronNestTransientError(error)&&(error.code==='IRONNEST_SOLVER_TIMEOUT'||/IronNest acomodo \d+ piezas, pero faltaron \d+|IronNest no devolvió el lote completo/i.test(String(error?.message||'')))&&selectedKits.length>1){
           // The recovered job explicitly finished with missing pieces. Start a
           // smaller complete batch, never a parallel replacement for a live job.
-          await generateAutomatic(multiplier,{reducedTarget:Math.min(9,selectedKits.length-1),failedJobId:active.jobId})
+          await generateAutomatic(multiplier,{reducedTarget:Math.min(9,selectedKits.length-1),failedJobId:active.jobId,afterTimeout:error.code==='IRONNEST_SOLVER_TIMEOUT'})
           return
         }
+        setProgress('IronNest finalizó sin una placa certificada. No se registró ningún corte.')
+        setElapsed(Math.round((Date.now()-overallStartedAt)/1000))
         const message=error.message
         setPlans([{id:crypto.randomUUID(),number:1,units:[],summary:[],date:today(),registered:false,deferred:pending.units.length,status:'ERROR',error:message,minGap:'-',conflicts:'-',border:'-',seconds:'-',svgText:null,multiplier}])
       }
@@ -251,7 +253,7 @@ export default function MotorDefinitivo({db,onSave}){
     finally{recoveryRef.current=false;setBusy(false)}
   }
 
- async function generateAutomatic(multiplier=1,{reducedTarget,failedJobId}={}){
+ async function generateAutomatic(multiplier=1,{reducedTarget,failedJobId,afterTimeout}={}){
   if(generationRef.current)return
   const existing=loadActiveJob()
   if(existing?.jobId){setProgress('Hay un trabajo IronNest activo. Continuá ese trabajo sin iniciar otro.');return}
@@ -265,7 +267,7 @@ export default function MotorDefinitivo({db,onSave}){
   try{
     const fingerprint=await queueFingerprint(industrial.kits,multiplier)
     const data=await solveCompleteKitsWithIronNestLab(industrial.kits,{
-      targetComplete:Math.min(reducedTarget||10,industrial.kits.length),maxGrowth:16,optimizationMode:'fast',
+      targetComplete:Math.min(reducedTarget||10,industrial.kits.length),maxGrowth:afterTimeout?reducedTarget:16,optimizationMode:'fast',
       onProgress:p=>{setElapsed(Math.round((Date.now()-started)/1000));setProgress(p?.stage||'IronNest calculando…')},
       onJobStarted:j=>{const active={jobId:j.jobId,kitIds:j.kitIds||[],queueFingerprint:fingerprint,multiplier,startedAt:started,overallStartedAt:started,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null};saveActiveJob(active);setActiveJob(active)}
     })
@@ -294,6 +296,8 @@ export default function MotorDefinitivo({db,onSave}){
       setProgress(`IronNest no devolvió un resultado dentro del tiempo de espera. Trabajo ${String(recoverable.jobId).slice(0,8)} conservado. Tocá Continuar trabajo para consultar el mismo cálculo, sin actualizar la página.`)
       setPlans([])
     }else{
+      setProgress('IronNest finalizó sin una placa certificada. No se registró ningún corte.')
+      setElapsed(Math.round((Date.now()-started)/1000))
       clearActiveJob();setActiveJob(null);clearGenerationSession();setGenerationSession(null);setPlans([{id:crypto.randomUUID(),number:1,units:[],summary:[],date:today(),registered:false,deferred:pending.units.length,status:'ERROR',error:error.message,minGap:'-',conflicts:'-',border:'-',seconds:'-',svgText:null,multiplier}])
     }
   }finally{generationRef.current=false;setBusy(false)}
@@ -344,7 +348,7 @@ export default function MotorDefinitivo({db,onSave}){
     </div>
     <div className="panel table-wrap operational-table motor-table"><table><thead><tr><th className="plate-cell">Placa</th><th>Contenido</th><th className="status-cell">Estado</th><th className="gap-cell">Gap certificado</th><th className="metric-cell">Conflictos</th><th className="metric-cell">Borde</th><th>Ocupación</th><th className="actions-cell">Acciones</th></tr></thead><tbody>
       {!busy&&plans.filter(plan=>!activeJob?.jobId||String(plan.jobId||'')===String(activeJob.jobId)).map(plan=>{const ok=String(plan.status||'').startsWith('CERTIFICADO'),stale=Boolean(activeJob?.jobId)&&String(plan.jobId||'')!==String(activeJob.jobId);return <tr key={plan.id}>
-        <td className="plate-cell" data-label="Placa"><b>{stale?'Resultado anterior · ':''}Placa {plan.number}</b>{plan.jobId?<small className="block">Trabajo: {planStamp(plan)}</small>:<small className="block red-text"><b>Resultado legado · no registrar</b></small>}{stale&&<small className="block red-text"><b>NO corresponde al cálculo en curso</b></small>}<small className="block">Modo: {`×${Number(plan.multiplier||1)}`}</small><small className="block">Entrega prioritaria: {plan.date}</small><small className="block"><b>{plan.units.length} figuras completas</b> · {plan.units.length*Number(plan.multiplier||1)} cortes reales</small><small className="block">{plan.dispatchCoverage?.remaining??plan.deferred} quedan pendientes con SVG</small>{plan.dispatchCoverage?.rows?.filter(r=>r.covered>0).map(r=><small key={r.date} className="block">{r.date==='9999-12-31'?'Sin fecha':r.date}: {r.covered} de {r.pending} cubiertas</small>)}{plan.dispatchCoverage?.nextDate&&<small className="block" style={{color:'#b45309'}}>Próximo pendiente: {plan.dispatchCoverage.nextDate==='9999-12-31'?'Sin fecha':plan.dispatchCoverage.nextDate}</small>}{plan.dispatchCoverage?.surplus>0&&<small className="block">Excedente para stock: {plan.dispatchCoverage.surplus}</small>}</td>
+        <td className="plate-cell" data-label="Placa"><b>{stale?'Resultado anterior · ':''}Placa {plan.number}</b>{plan.jobId?<small className="block">Trabajo: {planStamp(plan)}</small>:plan.status==='ERROR'?null:<small className="block red-text"><b>Resultado legado · no registrar</b></small>}{stale&&<small className="block red-text"><b>NO corresponde al cálculo en curso</b></small>}<small className="block">Modo: {`×${Number(plan.multiplier||1)}`}</small><small className="block">Entrega prioritaria: {plan.date}</small><small className="block"><b>{plan.units.length} figuras completas</b> · {plan.units.length*Number(plan.multiplier||1)} cortes reales</small><small className="block">{plan.dispatchCoverage?.remaining??plan.deferred} quedan pendientes con SVG</small>{plan.dispatchCoverage?.rows?.filter(r=>r.covered>0).map(r=><small key={r.date} className="block">{r.date==='9999-12-31'?'Sin fecha':r.date}: {r.covered} de {r.pending} cubiertas</small>)}{plan.dispatchCoverage?.nextDate&&<small className="block" style={{color:'#b45309'}}>Próximo pendiente: {plan.dispatchCoverage.nextDate==='9999-12-31'?'Sin fecha':plan.dispatchCoverage.nextDate}</small>}{plan.dispatchCoverage?.surplus>0&&<small className="block">Excedente para stock: {plan.dispatchCoverage.surplus}</small>}</td>
         <td className="content-cell" data-label="Contenido">{plan.summary.map(x=>`${x.figure} × ${x.qty}${Number(plan.multiplier||1)>1?' (sale ×'+(x.qty*Number(plan.multiplier||1))+')':''}`).join(', ')||'-'}</td>
         <td className="status-cell" data-label="Estado"><b className={ok?'green-text':'red-text'}>{plan.status}</b>{plan.error&&<small className="block red-text">{plan.error}</small>}{plan.warning&&<small className="block" style={{color:'#b45309'}}>{plan.warning}</small>}</td>
         <td className="gap-cell" data-label="Gap certificado"><b>{plan.minGap} mm</b>{Number(plan.industrialSeconds)>0&&<small className="block">cálculo: {Number(plan.industrialSeconds).toFixed(1)} s</small>}</td><td data-label="Conflictos" className={'metric-cell '+(Number(plan.conflicts)===0?'green-text':'red-text')}>{plan.conflicts}</td><td data-label="Borde" className={'metric-cell '+(Number(plan.border)===0?'green-text':'red-text')}>{plan.border}</td>
