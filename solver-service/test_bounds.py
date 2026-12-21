@@ -47,3 +47,39 @@ def test_proposals():
 
 if __name__=='__main__':
     test_proposals()
+
+def test_diagonals():
+    import math
+    def part(i,angle):
+        a=math.radians(angle)
+        c,s=math.cos(a),math.sin(a)
+        pts=[(x*c-y*s+17,x*s+y*c-9) for x,y in
+             [(0,0),(1100,0),(1100,220),(0,220)]]
+        xs,ys=zip(*pts)
+        geom=SimpleNamespace(bounds=(min(xs),min(ys),max(xs),max(ys)),
+                             convex_hull=SimpleNamespace(exterior=SimpleNamespace(coords=pts)))
+        return dict(instanceId=str(i),geom=geom,allowRotate=True)
+    for tilt in range(15,180,15):
+        if tilt==90: continue
+        parts=[part(i,tilt) for i in range(2)]
+        kits=[dict(parts=parts)]
+        assert not _pack_bounds(kits)
+        poses=_pack_bounds(kits,diagonal=True)
+        assert poses and len(poses)==2
+        boxes=[]
+        for pose in poses:
+            assert pose['angle']%15==0 and pose['angle']%90!=0
+            a=math.radians(pose['angle'])
+            c,s=math.cos(a),math.sin(a)
+            points=parts[int(pose['instanceId'])]['geom'].convex_hull.exterior.coords
+            xs,ys=zip(*[(10*pose['xCm']+x*c-y*s,10*pose['yCm']+x*s+y*c) for x,y in points])
+            assert min(min(xs),min(ys),1230-max(xs),580-max(ys))>=3.49999
+            boxes.append((min(xs),min(ys),max(xs),max(ys)))
+        x,y,r,b=boxes[0]
+        u,v,q,t=boxes[1]
+        assert max(x-q,y-t,u-r,v-b)>=3.49999
+        for p in parts: p['allowRotate']=False
+        assert not _pack_bounds(kits,diagonal=True)
+
+if __name__=='__main__':
+    test_diagonals()

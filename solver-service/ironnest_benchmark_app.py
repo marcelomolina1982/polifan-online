@@ -13,7 +13,7 @@ _SOLVE_SEMAPHORE=threading.BoundedSemaphore(1)
 # 8 restarts, separation_effort=max).  On the free lab CPU that can explode the
 # amount of exact-NFP work.  This benchmark intentionally starts bounded and fast.
 IRON_ROTATIONS=[0.0,90.0,180.0,270.0]
-IRON_EXTRA_ROTATIONS=IRON_ROTATIONS
+IRON_EXTRA_ROTATIONS=[float(a) for a in range(0,360,15)]
 IRON_EXTRA_ROTATION_ITEMS=()
 IRON_BUDGET=24
 IRON_RESTARTS=1
@@ -49,17 +49,18 @@ def _solve_process(items, container, rotation_sets, result_queue, settings, seed
 def _run_ironnest(kits,job_id=None,settings=None,seed=1777,timeout_seconds=None,column_weight=3):
     settings=settings or {'strategy':IRON_STRATEGY,'budget':IRON_BUDGET,
                           'restarts':IRON_RESTARTS,'separation_effort':IRON_SEPARATION_EFFORT}
+    extra_indices=settings.get('diagonal_indices',IRON_EXTRA_ROTATION_ITEMS)
     items=[]; ids=[]; rotation_sets=[]
     for k in kits:
         for p in (k.get('parts') or []):
             items.append(_outline(p['geom']))
             ids.append(str(p.get('instanceId')))
             i=len(items)-1
-            rotation_sets.append([0.0] if p.get('allowRotate') is False else (IRON_EXTRA_ROTATIONS if i in IRON_EXTRA_ROTATION_ITEMS else IRON_ROTATIONS))
+            rotation_sets.append([0.0] if p.get('allowRotate') is False else (IRON_EXTRA_ROTATIONS if i in extra_indices else IRON_ROTATIONS))
     inset=IRON_SIMPLIFY_MM+0.1
     container=[(inset,inset),(br.PLATE_WIDTH_MM-inset,inset),(br.PLATE_WIDTH_MM-inset,br.PLATE_HEIGHT_MM-inset),(inset,br.PLATE_HEIGHT_MM-inset)]
     vertex_count=sum(len(x) for x in items)
-    print(f"IRON_START job={job_id} items={len(items)} vertices={vertex_count} strategy={settings['strategy']} rotations={len(IRON_ROTATIONS)} extra_items={IRON_EXTRA_ROTATION_ITEMS} extra_rotations={len(IRON_EXTRA_ROTATIONS)} budget={settings['budget']} restarts={settings['restarts']} effort={settings['separation_effort']} simplify={IRON_SIMPLIFY_MM} solver_gap={IRON_SOLVER_GAP_MM}",flush=True)
+    print(f"IRON_START job={job_id} items={len(items)} vertices={vertex_count} strategy={settings['strategy']} rotations={len(IRON_ROTATIONS)} extra_items={extra_indices} extra_rotations={len(IRON_EXTRA_ROTATIONS)} budget={settings['budget']} restarts={settings['restarts']} effort={settings['separation_effort']} simplify={IRON_SIMPLIFY_MM} solver_gap={IRON_SOLVER_GAP_MM}",flush=True)
     started=time.time()
     ctx=multiprocessing.get_context('spawn')
     result_queue=ctx.Queue(maxsize=1)
@@ -160,7 +161,7 @@ def _worker(job_id,svg_text):
 
 @app.get('/ironnest-health',endpoint='ironnest_health')
 def ironnest_health():
-    return jsonify(ok=True,engine='IronNest hard-bound',strategy=IRON_STRATEGY,workspaceMm=[1230,580],gapMm=2.5,budget=IRON_BUDGET,rotations=IRON_ROTATIONS,restarts=IRON_RESTARTS,separationEffort=IRON_SEPARATION_EFFORT,solverGapMm=IRON_SOLVER_GAP_MM,timeoutSeconds=IRON_SOLVE_TIMEOUT_SECONDS)
+    return jsonify(ok=True,engine='IronNest hard-bound',diagonalStepDegrees=15,strategy=IRON_STRATEGY,workspaceMm=[1230,580],gapMm=2.5,budget=IRON_BUDGET,rotations=IRON_ROTATIONS,restarts=IRON_RESTARTS,separationEffort=IRON_SEPARATION_EFFORT,solverGapMm=IRON_SOLVER_GAP_MM,timeoutSeconds=IRON_SOLVE_TIMEOUT_SECONDS)
 
 @app.route('/upload-ironnest',methods=['GET','POST'],endpoint='ironnest_upload')
 def ironnest_upload():
@@ -236,16 +237,33 @@ def _industrial_kits(payload, detailed=False):
     return kits
 
 
-def _pack_bounds(kits):
+def _pack_bounds(kits,diagonal=False):
     """Try bounded MaxRects layouts before the expensive contour search."""
     import random
     gap=br.GAP_MM+0.5
     width,height=br.PLATE_WIDTH_MM-gap,br.PLATE_HEIGHT_MM-gap
+    import math
     boxes=[]
     for kit in kits:
         for p in kit['parts']:
             x,y,r,b=p['geom'].bounds
-            boxes.append((r-x+gap,b-y+gap,x,y,b,p))
+            options=[(0,r-x+gap,b-y+gap,x,y)]
+            if p.get('allowRotate',True):
+                options.append((90,b-y+gap,r-x+gap,-b,x))
+                if diagonal:
+                    # Opposite orientations share bounds. Use the hull to
+                    # measure each projection once around the SVG origin.
+                    points=list(p['geom'].convex_hull.exterior.coords)
+                    for angle in range(15,180,15):
+                        if angle==90: continue
+                        rad=math.radians(angle)
+                        co,si=math.cos(rad),math.sin(rad)
+                        xs=[u*co-v*si for u,v in points]
+                        ys=[u*si+v*co for u,v in points]
+                        left,top=min(xs),min(ys)
+                        options.append((angle,max(xs)-left+gap,max(ys)-top+gap,left,top))
+            _,w,h,_,_=min(options,key=lambda o:o[1]*o[2])
+            boxes.append((w,h,options,p))
     if sum(w*h for w,h,*_ in boxes)>width*height:
         return None
     rng=random.Random(1777)
@@ -256,27 +274,27 @@ def _pack_bounds(kits):
             rng.shuffle(boxes)
         free=[(gap,gap,br.PLATE_WIDTH_MM,br.PLATE_HEIGHT_MM)]
         poses=[]
-        for w,h,x0,y0,y1,p in boxes:
+        for w,h,options,p in boxes:
             best=None
             for left,top,right,bottom in free:
-                for angle,a,b in ((0,w,h),(90,h,w)):
-                    if angle and not p.get('allowRotate',True):
-                        continue
+                for angle,a,b,x0,y0 in options:
                     dx,dy=right-left-a,bottom-top-b
                     if min(dx,dy)<0:
                         continue
                     score=(min(dx,dy),max(dx,dy)) if trial%2==0 else (dx*b+dy*a+dx*dy,min(dx,dy))
-                    choice=(score,top,left,angle,a,b)
+                    if diagonal and trial%3:
+                        score=(a*b,)+score
+                    choice=(score,top,left,angle,a,b,x0,y0)
                     if best is None or choice<best:
                         best=choice
             if best is None:
                 break
-            _,t,l,angle,a,b=best
+            _,t,l,angle,a,b,x0,y0=best
             r,d=l+a,t+b
             ident=str(p['instanceId'])
             poses.append(dict(instanceId=ident,name=ident,angle=angle,
-                              xCm=(l+(y1 if angle else -x0))/10,
-                              yCm=(t-(x0 if angle else y0))/10))
+                              xCm=(l-x0)/10,
+                              yCm=(t-y0)/10))
             candidates=set()
             for x,y,u,v in free:
                 if u<=l or x>=r or v<=t or y>=d:
@@ -360,12 +378,15 @@ def _execute_industrial(payload,job_id):
     if mode=='fast' and not fast_placements:
         detailed_fast=_industrial_kits(payload,detailed=True)
         candidate=_pack_bounds(detailed_fast)
+        if not candidate:
+            candidate=_pack_bounds(detailed_fast,diagonal=True)
         if candidate:
             checked,_=br._validate_layout(detailed_fast,candidate)
             if checked.get('ok'):
                 fast_placements=candidate
                 kits=detailed_fast
-                print(f'IRON_BOUNDS_CERTIFIED job={job_id} parts={len(candidate)}',flush=True)
+                angles=sorted({pose['angle'] for pose in candidate})
+                print(f'IRON_BOUNDS_CERTIFIED job={job_id} parts={len(candidate)} angles={angles}',flush=True)
     attempts=[] if fast_placements else [(1777,3,settings)]
     # Reserve time for a second deterministic layout if the first search stalls.
     if mode=='fast' and not fast_placements:
@@ -386,6 +407,14 @@ def _execute_industrial(payload,job_id):
             break
         seed,column_weight,attempt_settings=attempts.pop(0)
         attempt_no+=1
+        # Use the existing second attempt for up to two unplaced parts.
+        # Keep the first contour solve and the shared deadline unchanged.
+        if mode=='fast' and attempt_no==2 and missing_ids:
+            parts=[part for kit in kits for part in kit['parts']]
+            indices=[i for i,part in enumerate(parts)
+                     if str(part['instanceId']) in missing_ids and part.get('allowRotate',True)]
+            if indices:
+                attempt_settings=dict(attempt_settings,diagonal_indices=indices[:2])
         try:
             p,u,e,n,v=_run_ironnest(kits,f'{job_id}-a{attempt_no}',attempt_settings,seed=seed,column_weight=column_weight,timeout_seconds=min(remaining,65 if mode=='fast' else 110))
             if u or len(p)!=n:
