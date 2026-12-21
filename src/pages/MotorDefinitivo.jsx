@@ -175,6 +175,7 @@ export default function MotorDefinitivo({db,onSave}){
   const registeringRef=useRef(false)
   const generationRef=useRef(false)
   const recoveryRef=useRef(false)
+  const [smallerMode,setSmallerMode]=useState(null)
   const [registerMessage,setRegisterMessage]=useState('')
 
   useEffect(()=>{if(plans.length)savePlans(plans)},[plans])
@@ -241,7 +242,12 @@ export default function MotorDefinitivo({db,onSave}){
         if(!isIronNestTransientError(error)&&(error.code==='IRONNEST_SOLVER_TIMEOUT'||/IronNest acomodo \d+ piezas, pero faltaron \d+|IronNest no devolvió el lote completo/i.test(String(error?.message||'')))&&selectedKits.length>1){
           // The recovered job explicitly finished with missing pieces. Start a
           // smaller complete batch, never a parallel replacement for a live job.
-          await generateAutomatic(multiplier,{reducedTarget:Math.min(9,selectedKits.length-1),failedJobId:active.jobId,afterTimeout:error.code==='IRONNEST_SOLVER_TIMEOUT'})
+          if(industrial.kits.length>=9&&!active.allowSmaller&&selectedKits.length<=9){
+            setSmallerMode(multiplier);setPlans([])
+            setProgress('No se pudo certificar la placa recuperada. Reintentá con 9 o más o elegí una placa menor.')
+            return
+          }
+          await generateAutomatic(multiplier,{reducedTarget:Math.min(9,selectedKits.length-1),failedJobId:active.jobId,allowSmaller:active.allowSmaller,afterTimeout:error.code==='IRONNEST_SOLVER_TIMEOUT'})
           return
         }
         setProgress('IronNest finalizó sin una placa certificada. No se registró ningún corte.')
@@ -253,23 +259,24 @@ export default function MotorDefinitivo({db,onSave}){
     finally{recoveryRef.current=false;setBusy(false)}
   }
 
- async function generateAutomatic(multiplier=1,{reducedTarget,failedJobId,afterTimeout}={}){
+ async function generateAutomatic(multiplier=1,{reducedTarget,failedJobId,afterTimeout,allowSmaller=false}={}){
   if(generationRef.current)return
   const existing=loadActiveJob()
   if(existing?.jobId){setProgress('Hay un trabajo IronNest activo. Continuá ese trabajo sin iniciar otro.');return}
   setChoosingMode(false)
   if(!pending.units.length)return alert(pending.missing.length?'No hay piezas generables. Revisá los SVG faltantes en Biblioteca SVG.':'No hay piezas pendientes para cortar.')
   const designUnits=unitsForMultiplier(pending.units,multiplier),industrial=buildIndustrialKits(designUnits)
+  setRegisterMessage('');setSmallerMode(null)
   generationRef.current=true
   setBusy(true);setPlans([]);setElapsed(0)
   const started=Date.now()
-  setProgress(reducedTarget?`IronNest · trabajo ${String(failedJobId||'').slice(0,8)} finalizó sin completar todas las piezas. Probando ${reducedTarget} figuras completas…`:`Modo PLACA ×${multiplier} · IronNest · buscando 10 figuras completas…`)
+  setProgress(allowSmaller?'IronNest · buscando una placa menor con figuras completas…':reducedTarget?`IronNest · trabajo ${String(failedJobId||'').slice(0,8)} finalizó sin completar todas las piezas. Probando ${reducedTarget} figuras completas…`:`Modo PLACA ×${multiplier} · IronNest · buscando 10 figuras completas…`)
   try{
     const fingerprint=await queueFingerprint(industrial.kits,multiplier)
     const data=await solveCompleteKitsWithIronNestLab(industrial.kits,{
-      targetComplete:Math.min(reducedTarget||10,industrial.kits.length),maxGrowth:afterTimeout?reducedTarget:16,optimizationMode:'fast',
+      targetComplete:Math.min(reducedTarget||10,industrial.kits.length),preferNine:!allowSmaller,maxGrowth:allowSmaller?8:afterTimeout?reducedTarget:16,optimizationMode:'fast',
       onProgress:p=>{setElapsed(Math.round((Date.now()-started)/1000));setProgress(p?.stage||'IronNest calculando…')},
-      onJobStarted:j=>{const active={jobId:j.jobId,kitIds:j.kitIds||[],queueFingerprint:fingerprint,multiplier,startedAt:started,overallStartedAt:started,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null};saveActiveJob(active);setActiveJob(active)}
+      onJobStarted:j=>{const active={jobId:j.jobId,allowSmaller,kitIds:j.kitIds||[],queueFingerprint:fingerprint,multiplier,startedAt:started,overallStartedAt:started,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null};saveActiveJob(active);setActiveJob(active)}
     })
     const validation=data?.layoutValidation||{}
     if(!data?.ok||!validation.ok)throw new Error(data?.error||'IronNest no devolvió una placa geométricamente válida.')
@@ -286,7 +293,7 @@ export default function MotorDefinitivo({db,onSave}){
     if(!Number.isFinite(minGap)||minGap<REQUIRED_GAP_MM||conflicts!==0||border!==0)throw new Error(`La placa fue rechazada por el certificador geométrico: gap ${Number.isFinite(minGap)?minGap.toFixed(3):'-'} mm, conflictos ${conflicts}, borde ${border}.`)
     const composed=composeIndustrialSvg(data.placements||[],industrial.partMap)
     const produced=Math.min(pending.units.length,selectedUnits.length*multiplier)
-    const plan={id:crypto.randomUUID(),jobId:String(data.jobId||''),createdAt:new Date().toISOString(),number:1,units:selectedUnits,summary:summarizeUnits(selectedUnits),date:selectedUnits.map(u=>u.date).filter(Boolean).sort()[0]||today(),registered:false,deferred:Math.max(0,pending.units.length-produced),status:'CERTIFICADO',minGap:minGap.toFixed(4),conflicts:0,border:0,seconds:Number(data.elapsedSeconds||((Date.now()-started)/1000)).toFixed(2),svgText:composed,error:'',density:Number(data.geometricOccupancyPct??data.density??0),stripWidthMm:Number(data.usedWidthMm||0),industrialSeconds:Number(data.elapsedSeconds||0),rotationStep:'IronNest',reachedMinimum:selectedUnits.length>=Math.min(10,industrial.kits.length),candidatePool:industrial.kits.length,rejectedCount:Math.max(0,industrial.kits.length-selectedUnits.length),source:reducedBase?`IronNest producción · ${selectedUnits.length} figuras completas certificadas (base reducida)`:'IronNest producción · crecimiento por kits completos',warning:reducedBase?`No se encontró una placa certificada de ${requestedBase} figuras en los intentos disponibles. Se certificaron ${selectedUnits.length} completas; revisá antes de registrar. Las restantes siguen pendientes.`:'',partialExtra:null,targetDensityReached:null,fixedHoleFill:false,multiplier,produced,dispatchCoverage:dispatchCoverage(pending.units,selectedUnits,multiplier)}
+    const plan={id:crypto.randomUUID(),jobId:String(data.jobId||''),createdAt:new Date().toISOString(),number:1,units:selectedUnits,summary:summarizeUnits(selectedUnits),date:selectedUnits.map(u=>u.date).filter(Boolean).sort()[0]||today(),registered:false,deferred:Math.max(0,pending.units.length-produced),status:'CERTIFICADO',minGap:minGap.toFixed(4),conflicts:0,border:0,seconds:Number(data.elapsedSeconds||((Date.now()-started)/1000)).toFixed(2),svgText:composed,error:'',density:Number(data.geometricOccupancyPct??data.density??0),stripWidthMm:Number(data.usedWidthMm||0),industrialSeconds:Number(data.elapsedSeconds||0),rotationStep:'IronNest',reachedMinimum:selectedUnits.length>=Math.min(10,industrial.kits.length),candidatePool:industrial.kits.length,rejectedCount:Math.max(0,industrial.kits.length-selectedUnits.length),source:reducedBase?`IronNest producción · ${selectedUnits.length} figuras completas certificadas (base reducida)`:'IronNest producción · crecimiento por kits completos',warning:reducedBase?`Se certificaron ${selectedUnits.length} completas; revisá antes de registrar. Las restantes siguen pendientes.`:'',partialExtra:null,targetDensityReached:null,fixedHoleFill:false,multiplier,produced,dispatchCoverage:dispatchCoverage(pending.units,selectedUnits,multiplier)}
     setPlans([plan]);savePlans([plan]);clearActiveJob();setActiveJob(null);const finishedSession={...(generationSession||{}),sessionId:generationSession?.sessionId||plan.jobId,jobId:plan.jobId,multiplier,status:'finished',finishedAt:Date.now()};saveGenerationSession(finishedSession);setGenerationSession(finishedSession)
     setProgress(`IronNest finalizado · ${selectedUnits.length} figuras completas certificadas${reducedBase?' (base reducida; revisar antes de registrar)':''} · gap ${minGap.toFixed(4)} mm`)
   }catch(error){
@@ -298,6 +305,7 @@ export default function MotorDefinitivo({db,onSave}){
     }else{
       setProgress('IronNest finalizó sin una placa certificada. No se registró ningún corte.')
       setElapsed(Math.round((Date.now()-started)/1000))
+      if(error.code==='NINE_UNCONFIRMED')setSmallerMode(multiplier)
       clearActiveJob();setActiveJob(null);clearGenerationSession();setGenerationSession(null);setPlans([{id:crypto.randomUUID(),number:1,units:[],summary:[],date:today(),registered:false,deferred:pending.units.length,status:'ERROR',error:error.message,minGap:'-',conflicts:'-',border:'-',seconds:'-',svgText:null,multiplier}])
     }
   }finally{generationRef.current=false;setBusy(false)}
@@ -339,11 +347,15 @@ export default function MotorDefinitivo({db,onSave}){
     <div className="panel"><div className="form-grid">
       <div><small>Figuras pendientes con SVG</small><b className="block big">{pending.units.length}</b></div>
       <div><small>Figuras sin SVG completo</small><b className={'block big '+(pending.missing.length?'red-text':'green-text')}>{pending.missing.reduce((a,x)=>a+x.qty,0)}</b></div>
-      <div><small>Criterio productivo</small><b className="block big">Despacho primero · 10 base</b><small className="block">si no entran 10, buscar una base menor certificada con aviso</small><small className="block">optimizar ocupación dentro de la fecha prioritaria</small></div>
+      <div><small>Criterio productivo</small><b className="block big">Despacho primero · 10 base</b><small className="block">Con 9 o más diseños pendientes, se pide autorización para bajar de 9.</small><small className="block">optimizar ocupación dentro de la fecha prioritaria</small></div>
       <div><small>Arquitectura</small><b className="block big">IronNest · certificación geométrica</b></div>
     </div>
     {pending.missing.length>0&&<div className="notice" style={{marginTop:12,marginBottom:0}}><b>Faltan SVG en Biblioteca</b><span>{pending.missing.map(x=>`${x.figure} × ${x.qty}`).join(' · ')}</span></div>}
     {progress&&<div className="notice" style={{marginTop:12,marginBottom:0}}><b>{progress}</b><span>{activeJob?.jobId?`Trabajo ${String(activeJob.jobId).slice(0,8)} · modo ×${Number(activeJob.multiplier||1)} · iniciado ${new Date(Number(activeJob.overallStartedAt||activeJob.startedAt||Date.now())).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})} · transcurrido ${Math.max(0,Math.round((Date.now()-Number(activeJob.overallStartedAt||activeJob.startedAt||Date.now()))/1000))}s`:`Tiempo total: ${elapsed}s`}</span></div>}
+    {smallerMode&&!busy&&!activeJob?.jobId&&<div className="row-actions" style={{marginTop:12}}>
+      <button className="primary" onClick={()=>generateAutomatic(smallerMode)}>Reintentar con 9 o más · ×{smallerMode}</button>
+      <button className="ghost" onClick={()=>generateAutomatic(smallerMode,{allowSmaller:true,reducedTarget:8})}>Probar con 8 o menos · ×{smallerMode}</button>
+    </div>}
     {registerMessage&&<div className="notice" style={{marginTop:12,marginBottom:0}}><b>{registerMessage}</b></div>}
     </div>
     <div className="panel table-wrap operational-table motor-table"><table><thead><tr><th className="plate-cell">Placa</th><th>Contenido</th><th className="status-cell">Estado</th><th className="gap-cell">Gap certificado</th><th className="metric-cell">Conflictos</th><th className="metric-cell">Borde</th><th>Ocupación</th><th className="actions-cell">Acciones</th></tr></thead><tbody>
@@ -356,7 +368,7 @@ export default function MotorDefinitivo({db,onSave}){
         <td className="row-actions actions-cell" data-label="Acciones">{ok&&!stale&&plan.svgText&&<button className="ghost" onClick={()=>downloadSvg(`pedido-${today()}-placa-${plan.number}-${planStamp(plan)}`,plan.svgText)}>Descargar SVG</button>}{ok&&!stale&&!plan.registered&&<button type="button" className="primary" disabled={registeringId===plan.id} onClick={(event)=>{event.preventDefault();event.stopPropagation();registerPlan(plan)}}>{registeringId===plan.id?'Guardando…':'Registrar corte terminado'}</button>}{plan.registered&&<span className="green-text"><b>Terminada #{plan.batchNumber}</b></span>}</td>
       </tr>})}
       {busy&&<tr><td colSpan="8"><b>Placa en cálculo · todavía no hay resultado certificado.</b> Los errores de trabajos anteriores se ocultan para no confundirlos con el cálculo actual. No registres ningún corte hasta que termine y veas la certificación.</td></tr>}
-      {!busy&&!plans.length&&<tr><td colSpan="8">{activeJob?.jobId?'El trabajo sigue guardado. Tocá Continuar trabajo; no hace falta actualizar la página.':'Tocá “Generar una placa”. Elegí ×1, ×2, ×3 o ×4. IronNest reintenta la conexión automáticamente.'}</td></tr>}
+      {!busy&&!plans.length&&!smallerMode&&<tr><td colSpan="8">{activeJob?.jobId?'El trabajo sigue guardado. Tocá Continuar trabajo; no hace falta actualizar la página.':'Tocá “Generar una placa”. Elegí ×1, ×2, ×3 o ×4. IronNest reintenta la conexión automáticamente.'}</td></tr>}
     </tbody></table></div>
   </>
 }

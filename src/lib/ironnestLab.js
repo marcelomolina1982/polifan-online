@@ -207,6 +207,7 @@ function uniqueKitVariants(kits,target){
 
 export async function solveCompleteKitsWithIronNestLab(kits,{
   targetComplete=10,
+  preferNine=false,
   maxGrowth=16,
   optimizationMode='fast',
   signal,
@@ -251,16 +252,34 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   // and never relax the date prefix or geometric certificate.
   let lastBaseError=null
   const incompletePlacement=error=>/IronNest acomodo \d+ piezas, pero faltaron \d+|IronNest no devolvió el lote completo/i.test(String(error?.message||''))
-  const targets=[...new Set([baseTarget,...[9,8,6,4,2,1].filter(n=>n<baseTarget)])]
+  const nineFirst=preferNine&&baseTarget>=9
+  const targets=[...new Set([baseTarget,...[9,8,7,6,5,4,3,2,1].filter(n=>n<baseTarget&&(!nineFirst||n>=9))])]
   let priorGeometricFailure=false,solverTimedOut=false
   for(let t=0;t<targets.length&&!best;t++){
     const count=targets[t]
     const variants=uniqueKitVariants(ordered,count)
+    if(nineFirst&&count===9){
+      // Start with the most compact full kits eligible for the dispatch day.
+      const compact=[...ordered].sort(byDispatchCompact)
+      const score=v=>v.kits.reduce((sum,k)=>sum+kitAreaScore(k),0)
+      variants.sort((a,b)=>score(a)-score(b))
+      const selected=compact.slice(0,9)
+      const day=dispatchDay(selected[8])
+      for(const alternate of compact.slice(9).filter(k=>dispatchDay(k)===day)){
+        const batch=[...selected.slice(0,8),alternate]
+        const key=batch.map(k=>k.kitId).sort().join('|')
+        if(variants.some(v=>v.key===key)||completeKitPieceCount(batch)>60||!respectsDispatchPrefix(batch,ordered))continue
+        if(figureGroup(alternate)===figureGroup(selected[8])&&kitAreaScore(alternate)===kitAreaScore(selected[8]))continue
+        variants.push({key,label:'intercambio del mismo despacho',kits:batch})
+        if(variants.length>=5)break
+      }
+    }
     // Reserve time for at least a few smaller attempts, but retain the
     // production solver's normal budget for the first two sizes.
     const reserve=count===10?NINE_FALLBACK_RESERVE_MS:Math.min(NINE_FALLBACK_RESERVE_MS,(targets.length-t-1)*MIN_ATTEMPT_MS)
-    let geometricFailure=false
+    let geometricFailure=false, timedOutHere=false
     for(const [variantIndex,variant] of variants.entries()){
+      if(nineFirst&&variantIndex>=(count===10?2:4))break
       const normalRemaining=MAX_TOTAL_SOLVE_MS-reserve-(Date.now()-startedOverall)
       // If a slow job *actually* failed geometrically, reserve one attempt
       // at each smaller size within the bounded recovery budget.
@@ -275,7 +294,12 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
         if(error.code==='IRONNEST_SOLVER_TIMEOUT'){
           lastBaseError=error
           solverTimedOut=true
-          if(count>1)onProgress?.({stage:`IronNest · se agotó el tiempo para ${count} figuras. Buscando una placa menor…`})
+          timedOutHere=true
+          if(nineFirst&&count===9&&variantIndex+1<Math.min(4,variants.length)){
+            onProgress?.({stage:'IronNest · probando otra combinación de 9 del mismo despacho…'})
+            continue
+          }
+          if(count>1&&t+1<targets.length)onProgress?.({stage:`IronNest · se agotó el tiempo para ${count} figuras. Buscando una placa menor…`})
           break
         }
         if(incompletePlacement(error))geometricFailure=true
@@ -284,8 +308,13 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
     }
     // Missing variants (e.g. the 60-piece cap) also allow a smaller batch.
     // A non-geometric error must not be mistaken for a proof of non-fit.
-    if(!best&&variants.length&&!geometricFailure&&lastBaseError?.code!=='IRONNEST_SOLVER_TIMEOUT')break
+    if(!best&&variants.length&&!geometricFailure&&!timedOutHere)break
     priorGeometricFailure=priorGeometricFailure||geometricFailure||solverTimedOut
+  }
+  if(!best&&nineFirst&&(lastBaseError?.code==='IRONNEST_SOLVER_TIMEOUT'||incompletePlacement(lastBaseError))){
+    const error=new Error('No se pudo certificar una placa de 9 o más en estos intentos. Podés reintentar o elegir una placa menor.')
+    error.code='NINE_UNCONFIRMED'
+    throw error
   }
   if(!best)throw lastBaseError||new Error('IronNest no encontró una combinación válida de figuras completas.')
 

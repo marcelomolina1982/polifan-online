@@ -7,7 +7,7 @@ const source=fs.readFileSync(new URL('../src/lib/ironnestLab.js',import.meta.url
   .replaceAll('import.meta.env.VITE_IRONNEST_LAB_URL','undefined')
 const lab=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
 const motor=fs.readFileSync(new URL('../src/pages/MotorDefinitivo.jsx',import.meta.url),'utf8')
-assert.match(source,/const targets=\[\.\.\.new Set\(\[baseTarget,\.\.\.\[9,8,6,4,2,1\]/)
+assert.match(source,/const targets=\[\.\.\.new Set\(\[baseTarget,\.\.\.\[9,8,7,6,5,4,3,2,1\]/)
 assert.match(motor,/data\.fallbackUsed===true/)
 assert.match(motor,/reducedBase.*?`IronNest/)
 assert.match(motor,/plan\.warning/)
@@ -154,3 +154,47 @@ await assert.rejects(lab.resumeIronNestLabJob('other'),e=>!e.code)
 assert.equal(motor.split('IronNest finalizó sin una placa certificada').length-1,2)
 globalThis.fetch=oldFetch
 console.log('PASS: terminal 65s timeout, reduced batches, retained base, recovery and final status')
+
+const twenty=Array.from({length:20},(_,i)=>({
+ kitId:'g'+i,figure:'Shape'+i,priority:i,date:'2026-12-22',
+ parts:[0,1].map(j=>({kitId:'g'+i,instanceId:'g'+i+'-'+j,sourceWidthCm:30-i,sourceHeightCm:10,svgText:'<svg/>'}))
+}))
+const production=(items,options={})=>lab.solveCompleteKitsWithIronNestLab(items,{preferNine:true,maxGrowth:9,pollMs:1,...options})
+starts=[];mode='full'
+let failedNine=false
+globalThis.fetch=async (url,opts={})=>{
+ if(String(url).includes('/solve-start'))return oldFetch(url,opts)
+ const id=new URL(url).searchParams.get('id')
+ if(starts.at(-1).length===10||!failedNine){
+  if(starts.at(-1).length===9)failedNine=true
+  return timeoutReply(id)
+ }
+ return oldFetch(url,opts)
+}
+const nine=await production(twenty)
+assert.deepEqual(starts.map(b=>b.length),[10,9,9])
+assert.equal(nine.selectedKits.length,9)
+assert.equal(nine.placements.length,18)
+assert.equal(starts[1][0].kitId,'g19')
+assert.notDeepEqual(starts[1].map(k=>k.kitId).sort(),starts[2].map(k=>k.kitId).sort())
+starts=[]
+globalThis.fetch=async(url,opts={})=>{
+ if(String(url).includes('/solve-start'))return oldFetch(url,opts)
+ if(starts.at(-1).length>7)return timeoutReply(new URL(url).searchParams.get('id'))
+ return oldFetch(url,opts)
+}
+await assert.rejects(production(twenty),e=>e.code==='NINE_UNCONFIRMED')
+assert.ok(starts.every(b=>b.length>=9))
+starts=[]
+assert.equal((await production(twenty,{preferNine:false,targetComplete:8,maxGrowth:8})).selectedKits.length,7)
+assert.deepEqual(starts.map(b=>b.length),[8,7])
+starts=[]
+assert.equal((await production(twenty.slice(0,6))).selectedKits.length,6)
+starts=[]
+const dated=twenty.map((k,i)=>i<10?k:{...k,date:'2026-12-24'})
+await assert.rejects(production(dated),e=>e.code==='NINE_UNCONFIRMED')
+assert.ok(starts.every(b=>b.every(k=>k.date==='2026-12-22')))
+assert.match(motor,/preferNine:!allowSmaller/)
+assert.match(motor,/Probar con 8 o menos/)
+globalThis.fetch=oldFetch
+console.log('PASS: 20 pending, compact nine retry, explicit smaller plates, seven before six, small final demand, dispatch priority')
