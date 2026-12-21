@@ -259,7 +259,7 @@ export default function MotorDefinitivo({db,onSave}){
     finally{recoveryRef.current=false;setBusy(false)}
   }
 
- async function generateAutomatic(multiplier=1,{reducedTarget,failedJobId,afterTimeout,allowSmaller=false}={}){
+ async function generateAutomatic(multiplier=1,{reducedTarget,failedJobId,afterTimeout,retryNine=false,allowSmaller=false}={}){
   if(generationRef.current)return
   const existing=loadActiveJob()
   if(existing?.jobId){setProgress('Hay un trabajo IronNest activo. Continuá ese trabajo sin iniciar otro.');return}
@@ -270,11 +270,11 @@ export default function MotorDefinitivo({db,onSave}){
   generationRef.current=true
   setBusy(true);setPlans([]);setElapsed(0)
   const started=Date.now()
-  setProgress(allowSmaller?'IronNest · buscando una placa menor con figuras completas…':reducedTarget?`IronNest · trabajo ${String(failedJobId||'').slice(0,8)} finalizó sin completar todas las piezas. Probando ${reducedTarget} figuras completas…`:`Modo PLACA ×${multiplier} · IronNest · buscando 10 figuras completas…`)
+  setProgress(retryNine?'IronNest · probando otra distribución de 9 figuras completas…':allowSmaller?'IronNest · buscando una placa menor con figuras completas…':reducedTarget?`IronNest · trabajo ${String(failedJobId||'').slice(0,8)} finalizó sin completar todas las piezas. Probando ${reducedTarget} figuras completas…`:`Modo PLACA ×${multiplier} · IronNest · buscando 10 figuras completas…`)
   try{
     const fingerprint=await queueFingerprint(industrial.kits,multiplier)
     const data=await solveCompleteKitsWithIronNestLab(industrial.kits,{
-      targetComplete:Math.min(reducedTarget||10,industrial.kits.length),preferNine:!allowSmaller,maxGrowth:allowSmaller?8:afterTimeout?reducedTarget:16,optimizationMode:'fast',
+      targetComplete:Math.min(reducedTarget||10,industrial.kits.length),preferNine:!allowSmaller,searchSeed:retryNine?Date.now()>>>0:1777,maxGrowth:retryNine?9:allowSmaller?8:afterTimeout?reducedTarget:16,optimizationMode:'fast',
       onProgress:p=>{setElapsed(Math.round((Date.now()-started)/1000));setProgress(p?.stage||'IronNest calculando…')},
       onJobStarted:j=>{const active={jobId:j.jobId,allowSmaller,kitIds:j.kitIds||[],queueFingerprint:fingerprint,multiplier,startedAt:started,overallStartedAt:started,jobStartedAt:j.startedAt||Date.now(),fallbackResult:j.fallbackResult||null};saveActiveJob(active);setActiveJob(active)}
     })
@@ -353,7 +353,7 @@ export default function MotorDefinitivo({db,onSave}){
     {pending.missing.length>0&&<div className="notice" style={{marginTop:12,marginBottom:0}}><b>Faltan SVG en Biblioteca</b><span>{pending.missing.map(x=>`${x.figure} × ${x.qty}`).join(' · ')}</span></div>}
     {progress&&<div className="notice" style={{marginTop:12,marginBottom:0}}><b>{progress}</b><span>{activeJob?.jobId?`Trabajo ${String(activeJob.jobId).slice(0,8)} · modo ×${Number(activeJob.multiplier||1)} · iniciado ${new Date(Number(activeJob.overallStartedAt||activeJob.startedAt||Date.now())).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})} · transcurrido ${Math.max(0,Math.round((Date.now()-Number(activeJob.overallStartedAt||activeJob.startedAt||Date.now()))/1000))}s`:`Tiempo total: ${elapsed}s`}</span></div>}
     {smallerMode&&!busy&&!activeJob?.jobId&&<div className="row-actions" style={{marginTop:12}}>
-      <button className="primary" onClick={()=>generateAutomatic(smallerMode)}>Reintentar con 9 o más · ×{smallerMode}</button>
+      <button className="primary" onClick={()=>generateAutomatic(smallerMode,{retryNine:true,reducedTarget:9})}>Reintentar con 9 · ×{smallerMode}</button>
       <button className="ghost" onClick={()=>generateAutomatic(smallerMode,{allowSmaller:true,reducedTarget:8})}>Probar con 8 o menos · ×{smallerMode}</button>
     </div>}
     {registerMessage&&<div className="notice" style={{marginTop:12,marginBottom:0}}><b>{registerMessage}</b></div>}

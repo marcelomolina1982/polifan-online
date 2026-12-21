@@ -198,3 +198,20 @@ assert.match(motor,/preferNine:!allowSmaller/)
 assert.match(motor,/Probar con 8 o menos/)
 globalThis.fetch=oldFetch
 console.log('PASS: 20 pending, compact nine retry, explicit smaller plates, seven before six, small final demand, dispatch priority')
+
+// Identical copies from one dispatch must not consume every retry.
+starts=[]
+const copies=twenty.map(k=>({...k,figure:'Repeat',parts:k.parts.map(p=>({...p,sourceWidthCm:40}))}))
+globalThis.fetch=async(url,opts={})=>String(url).includes('/solve-start')?oldFetch(url,opts):timeoutReply(new URL(url).searchParams.get('id'))
+await assert.rejects(production(copies,{targetComplete:9,searchSeed:42}),e=>e.code==='NINE_UNCONFIRMED')
+assert.deepEqual(starts.map(b=>b.length),[9])
+globalThis.fetch=oldFetch
+starts=[]
+const rectangles=twenty.slice(0,9).map(k=>({...k,parts:k.parts.map((p,i)=>({...p,role:i?'tapa':'base',sourceWidthCm:18,sourceHeightCm:14}))}))
+const stages=[]
+const result9=await production(rectangles,{targetComplete:9,onProgress:p=>stages.push(p.stage)})
+assert.ok(stages.some(s=>s?.includes('distribución por medidas')))
+assert.equal(result9.placements.length,18)
+assert.ok(starts[0].every(k=>k.parts[0].role==='tapa'))
+assert.match(motor,/retryNine:true,reducedTarget:9/)
+console.log('PASS: physical envelopes, direct nine retry, duplicate shapes')

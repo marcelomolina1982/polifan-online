@@ -205,9 +205,79 @@ function uniqueKitVariants(kits,target){
   return variants
 }
 
+// Estimate the server's fast shelf pass using physical envelopes only.
+// This changes submission order, never coordinates or certification.
+function shelfOrder(batch,seed){
+  const sizes=batch.map(k=>k.parts.map(p=>[10*p.sourceWidthCm,10*p.sourceHeightCm,p.allowRotate!==false]))
+  if(sizes.flat().some(([w,h])=>!(w>0&&h>0))||batch.reduce((s,k)=>s+kitAreaScore(k),0)>123*58)return null
+  const ids=batch.map((_,i)=>i)
+  for(let trial=0;trial<512;trial++){
+    if(trial)for(let i=ids.length-1;i>0;i--){
+      seed=(Math.imul(1664525,seed)+1013904223)>>>0
+      const j=Math.floor(seed/4294967296*(i+1))
+      ;[ids[i],ids[j]]=[ids[j],ids[i]]
+    }
+    const rows=[]
+    let top=3,ok=true
+    outer:for(const id of ids)for(const [w,h,rotate] of sizes[id]){
+      let placed=false
+      for(const row of rows){
+        const normal=h<=row.h&&row.x+w<=1227
+        const turned=rotate&&w<=row.h&&row.x+h<=1227
+        if(normal||turned){row.x+=3+(turned&&(!normal||h<w)?h:w);placed=true;break}
+      }
+      if(placed)continue
+      const turn=rotate&&w<h
+      const width=turn?h:w,height=turn?w:h
+      if(top+height>577||width>1224){ok=false;break outer}
+      rows.push({h:height,x:6+width})
+      top+=height+3
+    }
+    if(ok)return ids.map(i=>batch[i])
+  }
+  return null
+}
+
+function planFullBatches(ordered,count,variants,seed){
+  const compact=[...ordered].sort(byDispatchCompact)
+  const base=compact.slice(0,count),day=dispatchDay(base.at(-1))
+  const score=v=>v.kits.reduce((s,k)=>s+kitAreaScore(k),0)
+  const shape=k=>JSON.stringify([figureGroup(k),k.parts.map(p=>[p.role,p.sourceWidthCm,p.sourceHeightCm,p.allowRotate])])
+  const seen=new Set(),options=[]
+  function add(label,kits){
+    const key=kits.map(shape).sort().join('|')
+    if(seen.has(key)||completeKitPieceCount(kits)>60||!respectsDispatchPrefix(kits,ordered))return
+    seen.add(key)
+    options.push({label,kits})
+  }
+  add('compactos por despacho',base)
+  for(const v of variants)add(v.label,v.kits)
+  for(let i=count-1;i>=0&&dispatchDay(base[i])===day;i--){
+    for(const k of compact.slice(count)){
+      if(dispatchDay(k)!==day)break
+      const swapped=base.slice()
+      swapped[i]=k
+      add('intercambio del mismo despacho',swapped)
+    }
+  }
+  options.sort((a,b)=>score(a)-score(b))
+  const predicted=[]
+  for(const option of options.slice(0,32)){
+    const batch=option.kits.map(k=>({...k,parts:[...k.parts].sort((a,b)=>Number(b.role==='tapa')-Number(a.role==='tapa'))}))
+    const order=shelfOrder(batch,seed)||(seed!==1777&&shelfOrder(batch,1777))
+    if(order){
+      option.kits=order
+      option.label='distribución por medidas'
+      predicted.push(option)
+    }else if(seed!==1777)option.kits=[...option.kits].reverse()
+  }
+  return [...predicted,...options.filter(v=>!predicted.includes(v))]
+}
+
 export async function solveCompleteKitsWithIronNestLab(kits,{
   targetComplete=10,
   preferNine=false,
+  searchSeed=1777,
   maxGrowth=16,
   optimizationMode='fast',
   signal,
@@ -258,22 +328,7 @@ export async function solveCompleteKitsWithIronNestLab(kits,{
   for(let t=0;t<targets.length&&!best;t++){
     const count=targets[t]
     const variants=uniqueKitVariants(ordered,count)
-    if(nineFirst&&count===9){
-      // Start with the most compact full kits eligible for the dispatch day.
-      const compact=[...ordered].sort(byDispatchCompact)
-      const score=v=>v.kits.reduce((sum,k)=>sum+kitAreaScore(k),0)
-      variants.sort((a,b)=>score(a)-score(b))
-      const selected=compact.slice(0,9)
-      const day=dispatchDay(selected[8])
-      for(const alternate of compact.slice(9).filter(k=>dispatchDay(k)===day)){
-        const batch=[...selected.slice(0,8),alternate]
-        const key=batch.map(k=>k.kitId).sort().join('|')
-        if(variants.some(v=>v.key===key)||completeKitPieceCount(batch)>60||!respectsDispatchPrefix(batch,ordered))continue
-        if(figureGroup(alternate)===figureGroup(selected[8])&&kitAreaScore(alternate)===kitAreaScore(selected[8]))continue
-        variants.push({key,label:'intercambio del mismo despacho',kits:batch})
-        if(variants.length>=5)break
-      }
-    }
+    if(nineFirst)variants.splice(0,variants.length,...planFullBatches(ordered,count,variants,searchSeed))
     // Reserve time for at least a few smaller attempts, but retain the
     // production solver's normal budget for the first two sizes.
     const reserve=count===10?NINE_FALLBACK_RESERVE_MS:Math.min(NINE_FALLBACK_RESERVE_MS,(targets.length-t-1)*MIN_ATTEMPT_MS)
