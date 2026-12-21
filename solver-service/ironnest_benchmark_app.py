@@ -236,6 +236,64 @@ def _industrial_kits(payload, detailed=False):
     return kits
 
 
+def _pack_bounds(kits):
+    """Try bounded MaxRects layouts before the expensive contour search."""
+    import random
+    gap=br.GAP_MM+0.5
+    width,height=br.PLATE_WIDTH_MM-gap,br.PLATE_HEIGHT_MM-gap
+    boxes=[]
+    for kit in kits:
+        for p in kit['parts']:
+            x,y,r,b=p['geom'].bounds
+            boxes.append((r-x+gap,b-y+gap,x,y,b,p))
+    if sum(w*h for w,h,*_ in boxes)>width*height:
+        return None
+    rng=random.Random(1777)
+    for trial in range(96):
+        if trial<3:
+            boxes.sort(key=lambda v:-(v[0]*v[1],max(v[:2]),min(v[:2]))[trial])
+        else:
+            rng.shuffle(boxes)
+        free=[(gap,gap,br.PLATE_WIDTH_MM,br.PLATE_HEIGHT_MM)]
+        poses=[]
+        for w,h,x0,y0,y1,p in boxes:
+            best=None
+            for left,top,right,bottom in free:
+                for angle,a,b in ((0,w,h),(90,h,w)):
+                    if angle and not p.get('allowRotate',True):
+                        continue
+                    dx,dy=right-left-a,bottom-top-b
+                    if min(dx,dy)<0:
+                        continue
+                    score=(min(dx,dy),max(dx,dy)) if trial%2==0 else (dx*b+dy*a+dx*dy,min(dx,dy))
+                    choice=(score,top,left,angle,a,b)
+                    if best is None or choice<best:
+                        best=choice
+            if best is None:
+                break
+            _,t,l,angle,a,b=best
+            r,d=l+a,t+b
+            ident=str(p['instanceId'])
+            poses.append(dict(instanceId=ident,name=ident,angle=angle,
+                              xCm=(l+(y1 if angle else -x0))/10,
+                              yCm=(t-(x0 if angle else y0))/10))
+            candidates=set()
+            for x,y,u,v in free:
+                if u<=l or x>=r or v<=t or y>=d:
+                    candidates.add((x,y,u,v))
+                    continue
+                if x<l: candidates.add((x,y,l,v))
+                if y<t: candidates.add((x,y,u,t))
+                if u>r: candidates.add((r,y,u,v))
+                if v>d: candidates.add((x,d,u,v))
+            free=[f for f in candidates if not any(
+                g!=f and g[0]<=f[0] and g[1]<=f[1] and g[2]>=f[2] and g[3]>=f[3]
+                for g in candidates)]
+        else:
+            return poses
+    return None
+
+
 def _fastpack_rectangles(kits):
     """Conservative shelf packing; exact original geometry is certified afterward."""
     from shapely.affinity import rotate as rotate_geom
@@ -299,6 +357,15 @@ def _execute_industrial(payload,job_id):
         else:
             print(f'IRON_FASTPACK_REJECT job={job_id}',flush=True)
             fast_placements=None
+    if mode=='fast' and not fast_placements:
+        detailed_fast=_industrial_kits(payload,detailed=True)
+        candidate=_pack_bounds(detailed_fast)
+        if candidate:
+            checked,_=br._validate_layout(detailed_fast,candidate)
+            if checked.get('ok'):
+                fast_placements=candidate
+                kits=detailed_fast
+                print(f'IRON_BOUNDS_CERTIFIED job={job_id} parts={len(candidate)}',flush=True)
     attempts=[] if fast_placements else [(1777,3,settings)]
     # Reserve time for a second deterministic layout if the first search stalls.
     if mode=='fast' and not fast_placements:
@@ -494,4 +561,3 @@ def ironnest_solve_status():
         return jsonify(ok=True,jobId=job_id,status=state,elapsedSeconds=round(now-base,1)),202
     result=job.get('result') or {}
     return jsonify(ok=bool(result.get('ok')),jobId=job_id,status='done' if result.get('ok') else 'error',result=result),200
-
